@@ -1,7 +1,7 @@
 // main.js
 const { app, BrowserWindow, globalShortcut } = require('electron');
 const path = require('path');
-const isDev = require('electron-is-dev');
+import isDev from 'electron-is-dev';
 
 let mainWindow;
 

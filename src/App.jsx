@@ -1,46 +1,141 @@
-// src/App.jsx
 import React, { useState, useEffect } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { ItemList } from './components/ItemList';
+import { api } from './services/api';
+import { AddItemModal } from './components/AddItemModal';
+
 
 export default function App() {
   const [items, setItems] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedTag, setSelectedTag] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState('');
+  const [selectedOwner, setSelectedOwner] = useState('');
+  const [selectedIntendedLocation, setSelectedIntendedLocation] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState(''); // for sell/discard
   const [filteredItems, setFilteredItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
 
-  useEffect(() => {
+
+  // Get unique categories from items
+  const categories = [...new Set(items.map(item => item.category).filter(Boolean))];
+  const tags = [...new Set(items.flatMap(item => item.tags || []))];
+  const locations = [...new Set(items.map(item => item.current_location).filter(Boolean))];
+  const owners = [...new Set(items.map(item => item.owner).filter(Boolean))];
+  const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))];
+  const statuses = ['Keep', 'Sell', 'Discard'];
+
+    useEffect(() => {
     fetchItems();
   }, []);
-
+  
   useEffect(() => {
+    let filtered = items;
+    
+    if (selectedCategory) filtered = filtered.filter(item => item.category === selectedCategory);
+    if (selectedTag) filtered = filtered.filter(item => item.tags?.includes(selectedTag));
+    if (selectedLocation) filtered = filtered.filter(item => item.current_location === selectedLocation);
+    if (selectedOwner) filtered = filtered.filter(item => item.owner === selectedOwner);
+    if (selectedIntendedLocation) filtered = filtered.filter(item => item.intended_location === selectedIntendedLocation);
+    if (selectedStatus) filtered = filtered.filter(item => item.status === selectedStatus);
+    
     if (searchQuery) {
-      const filtered = items.filter(item => 
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.current_location?.toLowerCase().includes(searchQuery.toLowerCase())
+      filtered = filtered.filter(item =>
+        item.name.toLowerCase().includes(searchQuery.toLowerCase())
       );
-      setFilteredItems(filtered);
-    } else {
-      setFilteredItems(items);
     }
-  }, [searchQuery, items]);
+    
+    setFilteredItems(filtered);
+  }, [searchQuery, items, selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]);
+
+
 
   const fetchItems = async () => {
     try {
-      const response = await fetch('http://localhost:3000/api/v1/items');
-      const data = await response.json();
+      setLoading(true);
+      setError(null);
+      const data = await api.getAllItems();
       setItems(data);
     } catch (error) {
-      console.error('Error fetching items:', error);
+      setError('Failed to fetch items. Please try again later.');
+      console.error('Error:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
+  const handleAddItem = async (itemData) => {
+    try {
+      const newItem = await api.createItem(itemData);
+      setItems([...items, newItem]);
+    } catch (error) {
+      console.error('Error adding item:', error);
+    }
+  };
+
+
+  const handleDeleteItem = async (id) => {
+    try {
+      await api.deleteItem(id);
+      setItems(items.filter(item => item.id !== id));
+    } catch (error) {
+      console.error('Error deleting item:', error);
+      // Handle error (show notification, etc.)
+    }
+  };
+
+  if (loading) return <div className="text-center p-4">Loading...</div>;
+  if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
+
   return (
-    <div className="min-h-screen bg-black bg-opacity-50 text-white p-4">
-      <SearchBar value={searchQuery} onChange={setSearchQuery} />
-      <ItemList items={filteredItems} />
+  <div className="min-h-screen bg-black bg-opacity-50 text-white p-4">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
+      <div className="p-3 bg-gray-800 rounded">
+        <span className="font-medium">Total Items: {items.length}</span>
+      </div>
+      {[
+        { value: selectedCategory, setter: setSelectedCategory, options: categories, label: "Category" },
+        { value: selectedTag, setter: setSelectedTag, options: tags, label: "Tag" },
+        { value: selectedLocation, setter: setSelectedLocation, options: locations, label: "Location" },
+        { value: selectedOwner, setter: setSelectedOwner, options: owners, label: "Owner" },
+        { value: selectedIntendedLocation, setter: setSelectedIntendedLocation, options: intendedLocations, label: "Intended Location" },
+        { value: selectedStatus, setter: setSelectedStatus, options: statuses, label: "Status" }
+      ].map(filter => (
+        <select 
+          key={filter.label}
+          value={filter.value}
+          onChange={(e) => filter.setter(e.target.value)}
+          className="p-3 bg-gray-800 rounded"
+        >
+          <option value="">{filter.label}</option>
+          {filter.options.map(option => (
+            <option key={option} value={option}>{option}</option>
+          ))}
+        </select>
+      ))}
     </div>
+    <button
+      onClick={() => setShowAddModal(true)}
+      className="mb-4 px-4 py-2 bg-[#D35400] hover:bg-[#A04000] rounded"
+    >
+      Add Item
+    </button>
+    <SearchBar value={searchQuery} onChange={setSearchQuery} />
+    <ItemList items={filteredItems} onDelete={handleDeleteItem} />
+    {showAddModal && (
+      <AddItemModal
+        onClose={() => setShowAddModal(false)}
+        onAdd={handleAddItem}
+        categories={categories}
+        locations={locations}
+        owners={owners}
+      />
+    )}
+  </div>
+    
   );
+
 }
-
-
