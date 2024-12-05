@@ -70,12 +70,11 @@ export default function App() {
   const handleAddItem = async (itemData) => {
     try {
       const newItem = await api.createItem(itemData);
-      setItems([...items, newItem]);
+      setItems([newItem, ...items]);
     } catch (error) {
       console.error('Error adding item:', error);
     }
   };
-
 
   const handleDeleteItem = async (id) => {
     try {
@@ -87,54 +86,66 @@ export default function App() {
     }
   };
 
+  const handleUpdateItem = async (updatedItem) => {
+    try {
+      const updated = await api.updateItem(updatedItem.id, updatedItem);
+      setItems(items.map(item => item.id === updated.id ? updated : item));
+    } catch (error) {
+      console.error('Error updating item:', error);
+    }
+  };
+
+
   if (loading) return <div className="text-center p-4">Loading...</div>;
   if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
 
   return (
-  <div className="min-h-screen bg-black bg-opacity-50 text-white p-4">
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
-      <div className="p-3 bg-gray-800 rounded">
-        <span className="font-medium">Total Items: {items.length}</span>
+    <div className="min-h-screen bg-black bg-opacity-50 text-white p-4">
+      <div className="max-w-4xl mx-auto">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
+        <div className="p-3 bg-gray-800 rounded">
+          <span className="font-medium">Total Items: {items.length}</span>
+        </div>
+        {[
+          { value: selectedCategory, setter: setSelectedCategory, options: categories, label: "Category" },
+          { value: selectedTag, setter: setSelectedTag, options: tags, label: "Tag" },
+          { value: selectedLocation, setter: setSelectedLocation, options: locations, label: "Location" },
+          { value: selectedOwner, setter: setSelectedOwner, options: owners, label: "Owner" },
+          { value: selectedIntendedLocation, setter: setSelectedIntendedLocation, options: intendedLocations, label: "Intended Location" },
+          { value: selectedStatus, setter: setSelectedStatus, options: statuses, label: "Status" }
+        ].map(filter => (
+          <select 
+            key={filter.label}
+            value={filter.value}
+            onChange={(e) => filter.setter(e.target.value)}
+            className="p-3 bg-gray-800 rounded"
+          >
+            <option value="">{filter.label}</option>
+            {filter.options.map(option => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+        ))}
       </div>
-      {[
-        { value: selectedCategory, setter: setSelectedCategory, options: categories, label: "Category" },
-        { value: selectedTag, setter: setSelectedTag, options: tags, label: "Tag" },
-        { value: selectedLocation, setter: setSelectedLocation, options: locations, label: "Location" },
-        { value: selectedOwner, setter: setSelectedOwner, options: owners, label: "Owner" },
-        { value: selectedIntendedLocation, setter: setSelectedIntendedLocation, options: intendedLocations, label: "Intended Location" },
-        { value: selectedStatus, setter: setSelectedStatus, options: statuses, label: "Status" }
-      ].map(filter => (
-        <select 
-          key={filter.label}
-          value={filter.value}
-          onChange={(e) => filter.setter(e.target.value)}
-          className="p-3 bg-gray-800 rounded"
-        >
-          <option value="">{filter.label}</option>
-          {filter.options.map(option => (
-            <option key={option} value={option}>{option}</option>
-          ))}
-        </select>
-      ))}
+      <button
+        onClick={() => setShowAddModal(true)}
+        className="mb-4 px-4 py-2 bg-[#D35400] hover:bg-[#A04000] rounded"
+      >
+        Add Item
+      </button>
+      <SearchBar value={searchQuery} onChange={setSearchQuery} />
+      <ItemList items={filteredItems} onDelete={handleDeleteItem} onUpdate={handleUpdateItem} />
+      {showAddModal && (
+        <AddItemModal
+          onClose={() => setShowAddModal(false)}
+          onAdd={handleAddItem}
+          categories={categories}
+          locations={locations}
+          owners={owners}
+        />
+      )}
+      </div>
     </div>
-    <button
-      onClick={() => setShowAddModal(true)}
-      className="mb-4 px-4 py-2 bg-[#D35400] hover:bg-[#A04000] rounded"
-    >
-      Add Item
-    </button>
-    <SearchBar value={searchQuery} onChange={setSearchQuery} />
-    <ItemList items={filteredItems} onDelete={handleDeleteItem} />
-    {showAddModal && (
-      <AddItemModal
-        onClose={() => setShowAddModal(false)}
-        onAdd={handleAddItem}
-        categories={categories}
-        locations={locations}
-        owners={owners}
-      />
-    )}
-  </div>
     
   );
 
