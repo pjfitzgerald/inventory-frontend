@@ -1,8 +1,13 @@
+interface Item {
+  id?: number;
+  // Add other item properties here
+}
+
 const API_BASE_URL = 'http://localhost:3000/api/v1';
 
 export const api = {
   // Items
-  async getAllItems() {
+  async getAllItems(): Promise<Item[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/items`);
       if (!response.ok) throw new Error('Network response was not ok');
@@ -13,7 +18,7 @@ export const api = {
     }
   },
 
-  async getItem(id) {
+  async getItem(id: number): Promise<Item> {
     try {
       const response = await fetch(`${API_BASE_URL}/items/${id}`);
       if (!response.ok) throw new Error('Network response was not ok');
@@ -24,7 +29,7 @@ export const api = {
     }
   },
 
-  async createItem(itemData) {
+  async createItem(itemData: Omit<Item, 'id'>): Promise<Item> {
     try {
       const response = await fetch(`${API_BASE_URL}/items`, {
         method: 'POST',
@@ -41,7 +46,7 @@ export const api = {
     }
   },
 
-  async updateItem(id, itemData) {
+  async updateItem(id: number, itemData: Partial<Item>): Promise<Item> {
     try {
       const response = await fetch(`${API_BASE_URL}/items/${id}`, {
         method: 'PUT',
@@ -58,7 +63,7 @@ export const api = {
     }
   },
 
-  async deleteItem(id) {
+  async deleteItem(id: number): Promise<boolean> {
     try {
       const response = await fetch(`${API_BASE_URL}/items/${id}`, {
         method: 'DELETE',
@@ -70,6 +75,4 @@ export const api = {
       throw error;
     }
   },
-
-  // Add more API endpoints as needed (categories, locations, etc.)
 };

@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "outDir": "../../dist/electron",
+    "moduleResolution": "node",  // Changed from bundler
+    "noEmit": false,            // Override to allow emission
+    "allowImportingTsExtensions": false  // Override as we need JS output
+  },
+  "include": [
+    "main.ts"
+  ]
+}
