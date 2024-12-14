@@ -36,7 +36,7 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
     };
   }, [onClose]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onAdd({
       ...formData,
@@ -45,7 +45,7 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
     onClose();
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 

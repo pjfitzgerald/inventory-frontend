@@ -1,24 +1,40 @@
 import React, { useEffect, useState } from 'react';
 
-export function ItemDetailsModal({ item, onClose, onUpdate }) {
+interface Item {
+  name: string;
+  category?: string;
+  current_location?: string;
+  intended_location?: string;
+  owner?: string;
+  status?: string;
+  notes?: string;
+}
+
+interface ItemDetailsModalProps {
+  item: Item;
+  onClose: () => void;
+  onUpdate: (item: Item) => void;
+}
+
+export function ItemDetailsModal({ item, onClose, onUpdate }: ItemDetailsModalProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editedItem, setEditedItem] = useState(item);
 
   useEffect(() => {
-    const handleEscape = (e) => {
+    const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [onClose]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdate(editedItem);
     setIsEditing(false);
   };
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setEditedItem({ ...editedItem, [e.target.name]: e.target.value });
   };
 

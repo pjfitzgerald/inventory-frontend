@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   server: {
-    port: 3000
+    port: 5173 // Changed from 3000 to avoid conflict with Rails
   },
   build: {
     outDir: 'dist/renderer'
