@@ -5,7 +5,7 @@
   "scripts": {
     "start": "vite",
     "build": "tsc -p src/electron/tsconfig.json && vite build",
-    "electron:serve": "concurrently -k \"vite\" \"npm run electron:start\"",
+    "electron:serve": "NODE_ENV=development tsc -p src/electron/tsconfig.json && concurrently \"npm start\" \"electron .\"",
     "electron:build": "npm run build && electron-builder",
     "electron:start": "wait-on tcp:3000 && electron ."
   },
@@ -25,6 +25,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.0",
     "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
     "electron-is-dev": "^3.0.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",

@@ -1,6 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
-export function AddItemModal({ onClose, onAdd, categories, locations, owners }) {
+interface AddItemModalProps {
+  onClose: () => void;
+  onAdd: (item: any) => void;
+  categories: string[];
+  locations: string[];
+  owners: string[];
+}
+
+export function AddItemModal({ onClose, onAdd, categories, locations, owners }: AddItemModalProps) {
+  
   const [formData, setFormData] = useState({
     name: '',
     category: '',
@@ -12,6 +21,20 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }) 
     tags: '',
     notes: ''
   });
+
+  useEffect(() => {
+    const handleEscKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleEscKey);
+
+    return () => {
+      document.removeEventListener('keydown', handleEscKey);
+    };
+  }, [onClose]);
 
   const handleSubmit = (e) => {
     e.preventDefault();

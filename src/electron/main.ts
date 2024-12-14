@@ -1,9 +1,11 @@
 // main.js
 const { app, BrowserWindow, globalShortcut } = require('electron');
 const path = require('path');
-import isDev from 'electron-is-dev';
 
-let mainWindow;
+// Replace electron-is-dev with direct check
+const isDev = process.env.NODE_ENV === 'development';
+
+let mainWindow: any = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -15,29 +17,26 @@ function createWindow() {
     },
     frame: false,
     transparent: true,
-    show: false // Don't show on startup
+    show: false
   });
 
-  // Load the app
   mainWindow.loadURL(
     isDev
       ? 'http://localhost:3000'
       : `file://${path.join(__dirname, '../build/index.html')}`
   );
 
-  // Hide window when it loses focus
   mainWindow.on('blur', () => {
-    mainWindow.hide();
+    mainWindow?.hide();
   });
 }
 
 app.whenReady().then(() => {
-  // Register a global shortcut (Command+Shift+I)
   globalShortcut.register('CommandOrControl+Shift+I', () => {
-    if (mainWindow.isVisible()) {
-      mainWindow.hide();
+    if (mainWindow?.isVisible()) {
+      mainWindow?.hide();
     } else {
-      mainWindow.show();
+      mainWindow?.show();
     }
   });
 

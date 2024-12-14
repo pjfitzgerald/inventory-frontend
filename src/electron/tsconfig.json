@@ -1,13 +1,15 @@
 {
-  "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "module": "commonjs",
+    "target": "ES2015",
+    "module": "CommonJS",
     "outDir": "../../dist/electron",
-    "moduleResolution": "node",  // Changed from bundler
-    "noEmit": false,            // Override to allow emission
-    "allowImportingTsExtensions": false  // Override as we need JS output
+    "rootDir": "./",
+    "strict": true,
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "main.ts"
-  ]
+  "include": ["./**/*.ts"],
+  "exclude": ["node_modules"]
 }
