@@ -1,5 +1,5 @@
 {
-  "name": "inventory-desktop",
+  "name": "inventory-frontend",
   "version": "1.0.0",
   "main": "dist/electron/main.js",
   "scripts": {
