@@ -102,51 +102,62 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-gray-800 p-4">
       <div className="max-w-4xl mx-auto">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
-        <div className="p-3 bg-white border rounded shadow-sm">
-          <span className="font-medium">Total Items: {items.length}</span>
-        </div>
-        {[
-          { value: selectedCategory, setter: setSelectedCategory, options: categories, label: "Category" },
-          { value: selectedTag, setter: setSelectedTag, options: tags, label: "Tag" },
-          { value: selectedLocation, setter: setSelectedLocation, options: locations, label: "Location" },
-          { value: selectedOwner, setter: setSelectedOwner, options: owners, label: "Owner" },
-          { value: selectedIntendedLocation, setter: setSelectedIntendedLocation, options: intendedLocations, label: "Intended Location" },
-          { value: selectedStatus, setter: setSelectedStatus, options: statuses, label: "Status" }
-        ].map(filter => (
-          <select 
-            key={filter.label}
-            value={filter.value}
-            onChange={(e) => filter.setter(e.target.value)}
-            className="p-3 bg-white border rounded shadow-sm"
-          >
-            <option value="">{filter.label}</option>
-            {filter.options.map(option => (
-              <option key={option} value={option}>{option}</option>
+        {/* Stats and Filters Container */}
+        <div className="mb-4">
+          {/* Stats */}
+          <div className="mb-4 p-3 bg-white border rounded shadow-sm">
+            <span className="font-medium">Total Items: {items.length}</span>
+          </div>
+          
+          {/* Filters Grid */}
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-4">
+            {[
+              { value: selectedCategory, setter: setSelectedCategory, options: categories, label: "Category" },
+              { value: selectedTag, setter: setSelectedTag, options: tags, label: "Tag" },
+              { value: selectedLocation, setter: setSelectedLocation, options: locations, label: "Location" },
+              { value: selectedOwner, setter: setSelectedOwner, options: owners, label: "Owner" },
+              { value: selectedIntendedLocation, setter: setSelectedIntendedLocation, options: intendedLocations, label: "Intended Location" },
+              { value: selectedStatus, setter: setSelectedStatus, options: statuses, label: "Status" }
+            ].map(filter => (
+              <select 
+                key={filter.label}
+                value={filter.value}
+                onChange={(e) => filter.setter(e.target.value)}
+                className="p-3 bg-white border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              >
+                <option value="">{filter.label}</option>
+                {filter.options.map(option => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
             ))}
-          </select>
-        ))}
-      </div>
-      <button
-        onClick={() => setShowAddModal(true)}
-        className="mb-4 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded"
-      >
-        Add Item
-      </button>
-      <SearchBar value={searchQuery} onChange={setSearchQuery} />
-      <ItemList items={filteredItems} onDelete={handleDeleteItem} onUpdate={handleUpdateItem} />
-      {showAddModal && (
-        <AddItemModal
-          onClose={() => setShowAddModal(false)}
-          onAdd={handleAddItem}
-          categories={categories}
-          locations={locations}
-          owners={owners}
-        />
-      )}
+          </div>
+
+          <SearchBar value={searchQuery} onChange={setSearchQuery} />
+        </div>
+
+        {/* Item List with Add Item Button */}
+        <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200">
+          <div 
+            onClick={() => setShowAddModal(true)}
+            className="p-4 bg-white hover:bg-gray-50 flex items-center cursor-pointer"
+          >
+            <span className="text-blue-500 font-medium">+ Add New Item</span>
+          </div>
+          <ItemList items={filteredItems} onDelete={handleDeleteItem} onUpdate={handleUpdateItem} />
+        </div>
+
+        {showAddModal && (
+          <AddItemModal
+            onClose={() => setShowAddModal(false)}
+            onAdd={handleAddItem}
+            categories={categories}
+            locations={locations}
+            owners={owners}
+          />
+        )}
       </div>
     </div>
-    
   );
 
 }

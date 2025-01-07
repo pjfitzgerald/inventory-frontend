@@ -5,11 +5,11 @@ export function ItemList({ items, onDelete, onUpdate }) {
   const [selectedItem, setSelectedItem] = useState(null);
 
   return (
-    <div className="divide-y divide-gray-200">
+    <>
       {items.map((item) => (
         <div 
           key={item.id}
-          className="p-4 bg-white hover:bg-gray-50 flex justify-between items-center cursor-pointer shadow-sm"
+          className="p-4 bg-white hover:bg-gray-50 flex justify-between items-center cursor-pointer"
           onClick={() => setSelectedItem(item)}
         >
           <div className="flex items-center gap-4">
@@ -38,6 +38,6 @@ export function ItemList({ items, onDelete, onUpdate }) {
           onUpdate={onUpdate}
         />
       )}
-    </div>
+    </>
   );
 }
