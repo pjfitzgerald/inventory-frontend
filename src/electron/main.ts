@@ -11,13 +11,15 @@ let mainWindow: any = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
+    width: 960,
+    height: 800,
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,
     },
-    show: true
+    show: true,
+    center: true,
+    minWidth: 600
   });
   
   // const startURL = isDev ? 'http://localhost:5173' : `file://${path.join(__dirname, '../build/index.html')}`;

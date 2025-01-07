@@ -39,93 +39,72 @@ export function ItemDetailsModal({ item, onClose, onUpdate }: ItemDetailsModalPr
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="bg-[#D35400] rounded-lg p-6 max-w-2xl w-full">
+    <div className="fixed inset-0 bg-black bg-opacity-25 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="bg-white rounded-lg shadow-lg p-6 max-w-2xl w-full">
         <div className="flex justify-between items-start mb-4">
-          <h2 className="text-xl font-bold">{item.name}</h2>
+          <h2 className="text-xl font-bold text-gray-800">{item.name}</h2>
           <div className="flex gap-2">
-            <button onClick={() => setIsEditing(!isEditing)} className="text-gray-200 hover:text-white">
+            <button onClick={() => setIsEditing(!isEditing)} className="text-blue-500 hover:text-blue-600">
               {isEditing ? 'Cancel' : 'Edit'}
             </button>
-            <button onClick={onClose} className="text-gray-200 hover:text-white">×</button>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">×</button>
           </div>
         </div>
 
         {isEditing ? (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-                <label className="block text-sm mb-1">Name</label>
-                <input
-                name="name"
-                value={editedItem.name}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                />
-            </div>
-            <div>
-                <label className="block text-sm mb-1">Category</label>
-                <input
-                name="category"
-                value={editedItem.category || ''}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                />
-            </div>
-            <div>
-                <label className="block text-sm mb-1">Current Location</label>
-                <input
-                name="current_location"
-                value={editedItem.current_location || ''}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                />
-            </div>
-            <div>
-                <label className="block text-sm mb-1">Intended Location</label>
-                <input
-                name="intended_location"
-                value={editedItem.intended_location || ''}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                />
-            </div>
-            <div>
-                <label className="block text-sm mb-1">Owner</label>
-                <input
-                name="owner"
-                value={editedItem.owner || ''}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                />
-            </div>
-            <div>
-                <label className="block text-sm mb-1">Status</label>
-                <select
-                name="status"
-                value={editedItem.status || ''}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                >
-                <option value="Keep">Keep</option>
-                <option value="Sell">Sell</option>
-                <option value="Discard">Discard</option>
-                </select>
-            </div>
-            <div>
-                <label className="block text-sm mb-1">Notes</label>
-                <input
-                name="notes"
-                value={editedItem.notes || ''}
-                onChange={handleChange}
-                className="w-full p-2 rounded bg-gray-800 text-white"
-                />
-            </div>
-            <button type="submit" className="w-full p-2 bg-gray-800 hover:bg-gray-700 rounded text-white">
-                Save Changes
+            <input
+              name="name"
+              value={editedItem.name}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <input
+              name="category"
+              value={editedItem.category || ''}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <input
+              name="current_location"
+              value={editedItem.current_location || ''}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <input
+              name="intended_location"
+              value={editedItem.intended_location || ''}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <input
+              name="owner"
+              value={editedItem.owner || ''}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <select
+              name="status"
+              value={editedItem.status || ''}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="Keep">Keep</option>
+              <option value="Sell">Sell</option>
+              <option value="Discard">Discard</option>
+            </select>
+            <input
+              name="notes"
+              value={editedItem.notes || ''}
+              onChange={handleChange}
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
+              Save Changes
             </button>
-            </form>
+          </form>
         ) : (
-          <div className="space-y-2 text-sm">
+          <div className="space-y-2 text-gray-600">
             <p><span className="font-semibold">Location:</span> {item.current_location}</p>
             <p><span className="font-semibold">Category:</span> {item.category || 'N/A'}</p>
             <p><span className="font-semibold">Owner:</span> {item.owner || 'N/A'}</p>

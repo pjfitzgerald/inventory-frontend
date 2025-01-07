@@ -50,11 +50,11 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="bg-[#D35400] rounded-lg p-6 max-w-2xl w-full">
+    <div className="fixed inset-0 bg-black bg-opacity-25 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="bg-white rounded-lg shadow-lg p-6 max-w-2xl w-full">
         <div className="flex justify-between items-start mb-4">
-          <h2 className="text-xl font-bold">Add New Item</h2>
-          <button onClick={onClose} className="text-gray-200 hover:text-white">×</button>
+          <h2 className="text-xl font-bold text-gray-800">Add New Item</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">×</button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
@@ -62,14 +62,14 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             value={formData.name}
             onChange={handleChange}
             placeholder="Item Name"
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             required
           />
           <select
             name="category"
             value={formData.category}
             onChange={handleChange}
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="">Select Category</option>
             {categories.map(cat => (
@@ -80,7 +80,7 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             name="current_location"
             value={formData.current_location}
             onChange={handleChange}
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="">Select Location</option>
             {locations.map(loc => (
@@ -92,13 +92,13 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             value={formData.intended_location}
             onChange={handleChange}
             placeholder="Intended Location"
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
           <select
             name="owner"
             value={formData.owner}
             onChange={handleChange}
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="">Select Owner</option>
             {owners.map(owner => (
@@ -109,7 +109,7 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             name="status"
             value={formData.status}
             onChange={handleChange}
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="Keep">Keep</option>
             <option value="Sell">Sell</option>
@@ -120,16 +120,16 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             value={formData.tags}
             onChange={handleChange}
             placeholder="Tags (comma-separated)"
-            className="w-full p-2 rounded bg-gray-800 text-white"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
           <textarea
             name="notes"
             value={formData.notes}
             onChange={handleChange}
             placeholder="notes"
-            className="w-full p-2 rounded bg-gray-800 text-white h-24"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 h-24"
           />
-          <button type="submit" className="w-full p-2 bg-gray-800 hover:bg-gray-700 rounded text-white">
+          <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
             Add Item
           </button>
         </form>
