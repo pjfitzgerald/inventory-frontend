@@ -64,7 +64,7 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
       {items.map((item) => (
         <div key={item.id} className="divide-y divide-gray-100">
           <div 
-            className="p-4 bg-white hover:bg-gray-50 flex justify-between items-center cursor-pointer"
+            className="p-2 bg-white hover:bg-gray-50 flex justify-between items-center cursor-pointer"
             onClick={() => handleExpand(item)}
           >
             <div className="flex items-center gap-4">
