@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { ItemList } from './components/ItemList';
 import { api } from './services/api';
-import { AddItemModal } from './components/AddItemModal';
 
 
 export default function App() {
@@ -17,7 +16,16 @@ export default function App() {
   const [filteredItems, setFilteredItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [isAddingItem, setIsAddingItem] = useState(false);
+  const [newItem, setNewItem] = useState({
+    name: '',
+    category: '',
+    current_location: '',
+    intended_location: '',
+    owner: '',
+    status: '',
+    notes: ''
+  });
 
 
   // Get unique categories from items
@@ -95,6 +103,24 @@ export default function App() {
     }
   };
 
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleAddItem(newItem);
+    setIsAddingItem(false);
+    setNewItem({
+      name: '',
+      category: '',
+      current_location: '',
+      intended_location: '',
+      owner: '',
+      status: '',
+      notes: ''
+    });
+  };
+
+  const handleAddChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setNewItem({ ...newItem, [e.target.name]: e.target.value });
+  };
 
   if (loading) return <div className="text-center p-4">Loading...</div>;
   if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
@@ -136,26 +162,95 @@ export default function App() {
           <SearchBar value={searchQuery} onChange={setSearchQuery} />
         </div>
 
-        {/* Item List with Add Item Button */}
+        {/* Item List with Add Item Section */}
         <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200">
-          <div 
-            onClick={() => setShowAddModal(true)}
-            className="p-4 bg-white hover:bg-gray-50 flex items-center cursor-pointer"
-          >
-            <span className="text-blue-500 font-medium">+ Add New Item</span>
+          {/* Add New Item Section */}
+          <div>
+            <div 
+              className="p-4 bg-white hover:bg-gray-50 flex items-center cursor-pointer"
+              onClick={() => setIsAddingItem(!isAddingItem)}
+            >
+              <span className="text-blue-500 font-medium">+ Add New Item</span>
+            </div>
+
+            {isAddingItem && (
+              <div className="p-4 bg-gray-50">
+                <form onSubmit={handleAddSubmit} className="space-y-4">
+                  <input
+                    name="name"
+                    value={newItem.name}
+                    onChange={handleAddChange}
+                    placeholder="Item Name"
+                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    required
+                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <input
+                      name="category"
+                      value={newItem.category}
+                      onChange={handleAddChange}
+                      placeholder="Category"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
+                      name="current_location"
+                      value={newItem.current_location}
+                      onChange={handleAddChange}
+                      placeholder="Current Location"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
+                      name="intended_location"
+                      value={newItem.intended_location}
+                      onChange={handleAddChange}
+                      placeholder="Intended Location"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
+                      name="owner"
+                      value={newItem.owner}
+                      onChange={handleAddChange}
+                      placeholder="Owner"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
+                  <select
+                    name="status"
+                    value={newItem.status}
+                    onChange={handleAddChange}
+                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="">Select Status</option>
+                    <option value="Keep">Keep</option>
+                    <option value="Sell">Sell</option>
+                    <option value="Discard">Discard</option>
+                  </select>
+                  <input
+                    name="notes"
+                    value={newItem.notes}
+                    onChange={handleAddChange}
+                    placeholder="Notes"
+                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <div className="flex gap-2">
+                    <button type="submit" className="flex-1 p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
+                      Add Item
+                    </button>
+                    <button 
+                      type="button" 
+                      onClick={() => setIsAddingItem(false)}
+                      className="p-2 text-gray-600 hover:text-gray-800"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
           </div>
+
           <ItemList items={filteredItems} onDelete={handleDeleteItem} onUpdate={handleUpdateItem} />
         </div>
-
-        {showAddModal && (
-          <AddItemModal
-            onClose={() => setShowAddModal(false)}
-            onAdd={handleAddItem}
-            categories={categories}
-            locations={locations}
-            owners={owners}
-          />
-        )}
       </div>
     </div>
   );
