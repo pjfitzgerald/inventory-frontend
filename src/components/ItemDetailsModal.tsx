@@ -105,12 +105,29 @@ export function ItemDetailsModal({ item, onClose, onUpdate }: ItemDetailsModalPr
           </form>
         ) : (
           <div className="space-y-2 text-gray-600">
-            <p><span className="font-semibold">Location:</span> {item.current_location}</p>
-            <p><span className="font-semibold">Category:</span> {item.category || 'N/A'}</p>
-            <p><span className="font-semibold">Owner:</span> {item.owner || 'N/A'}</p>
-            <p><span className="font-semibold">Intended Location:</span> {item.intended_location || 'N/A'}</p>
-            <p><span className="font-semibold">Status:</span> {item.status || 'N/A'}</p>
-            <p><span className="font-semibold">Notes:</span> {item.notes || 'N/A'}</p>
+            {Object.entries({
+              Location: item.current_location,
+              Category: item.category,
+              Owner: item.owner,
+              "Intended Location": item.intended_location,
+              Status: item.status,
+              Notes: item.notes
+            }).filter(([_, value]) => value && value.trim() !== '').length === 0 ? (
+              <p className="text-gray-500 italic">No additional details available for this item.</p>
+            ) : (
+              Object.entries({
+                Location: item.current_location,
+                Category: item.category,
+                Owner: item.owner,
+                "Intended Location": item.intended_location,
+                Status: item.status,
+                Notes: item.notes
+              }).map(([label, value]) => 
+                value && value.trim() !== '' ? (
+                  <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
+                ) : null
+              )
+            )}
           </div>
         )}
       </div>
