@@ -26,6 +26,7 @@ export default function App() {
     status: '',
     notes: ''
   });
+  const [isFiltersVisible, setIsFiltersVisible] = useState(false);
 
 
   // Get unique categories from items
@@ -128,41 +129,95 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-gray-800 p-4">
       <div className="max-w-4xl mx-auto">
-        {/* Stats and Filters Container */}
-        <div className="mb-4">
-          {/* Stats */}
-          <div className="mb-4 p-3 bg-white border rounded shadow-sm">
-            <span className="font-medium">Total Items: {items.length}</span>
+        {/* Header Section */}
+        <div className="mb-4 flex justify-between items-center">
+          <div className="font-medium">
+            Total Items: {items.length}
           </div>
-          
-          {/* Filters Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-4">
-            {[
-              { value: selectedCategory, setter: setSelectedCategory, options: categories, label: "Category" },
-              { value: selectedTag, setter: setSelectedTag, options: tags, label: "Tag" },
-              { value: selectedLocation, setter: setSelectedLocation, options: locations, label: "Location" },
-              { value: selectedOwner, setter: setSelectedOwner, options: owners, label: "Owner" },
-              { value: selectedIntendedLocation, setter: setSelectedIntendedLocation, options: intendedLocations, label: "Intended Location" },
-              { value: selectedStatus, setter: setSelectedStatus, options: statuses, label: "Status" }
-            ].map(filter => (
-              <select 
-                key={filter.label}
-                value={filter.value}
-                onChange={(e) => filter.setter(e.target.value)}
-                className="p-3 bg-white border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-              >
-                <option value="">{filter.label}</option>
-                {filter.options.map(option => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
-            ))}
-          </div>
+          <button
+            onClick={() => setIsFiltersVisible(!isFiltersVisible)}
+            className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+          >
+            <span>Filters</span>
+            {/* Show number of active filters if any */}
+            {(selectedCategory || selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+              <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
+                {[selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                  .filter(Boolean).length}
+              </span>
+            )}
+          </button>
+        </div>
 
+        {/* Collapsible Filters */}
+        {isFiltersVisible && (
+          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm text-gray-600 mb-1">Category</label>
+                <select 
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
+                >
+                  <option value="">All Categories</option>
+                  {categories.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm text-gray-600 mb-1">Location</label>
+                <select 
+                  value={selectedLocation}
+                  onChange={(e) => setSelectedLocation(e.target.value)}
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
+                >
+                  <option value="">All Locations</option>
+                  {locations.map(loc => (
+                    <option key={loc} value={loc}>{loc}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm text-gray-600 mb-1">Status</label>
+                <select 
+                  value={selectedStatus}
+                  onChange={(e) => setSelectedStatus(e.target.value)}
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
+                >
+                  <option value="">All Statuses</option>
+                  {statuses.map(status => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {/* Reset Filters Button */}
+            <div className="flex justify-end">
+              <button
+                onClick={() => {
+                  setSelectedCategory('');
+                  setSelectedTag('');
+                  setSelectedLocation('');
+                  setSelectedOwner('');
+                  setSelectedIntendedLocation('');
+                  setSelectedStatus('');
+                }}
+                className="text-sm text-gray-600 hover:text-gray-800"
+              >
+                Reset Filters
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Search Bar */}
+        <div className="mb-4">
           <SearchBar value={searchQuery} onChange={setSearchQuery} />
         </div>
 
-        {/* Item List with Add Item Section */}
+        {/* Item List */}
         <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200">
           {/* Add New Item Section */}
           <div>
