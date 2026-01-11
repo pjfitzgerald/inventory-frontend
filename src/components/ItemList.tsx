@@ -7,8 +7,9 @@ interface Item {
   current_location?: string;
   intended_location?: string;
   owner?: string;
-  status?: string;
+  potential_discard_sell?: string | null;
   notes?: string;
+  // Add other fields as needed
 }
 
 interface ItemListProps {
@@ -47,7 +48,16 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     if (editedItem) {
-      setEditedItem({ ...editedItem, [e.target.name]: e.target.value });
+      const value = e.target.value;
+      if (e.target.name === 'status') {
+        // Map status to potential_discard_sell
+        setEditedItem({ 
+          ...editedItem, 
+          potential_discard_sell: value === 'Keep' ? null : value 
+        });
+      } else {
+        setEditedItem({ ...editedItem, [e.target.name]: value });
+      }
     }
   };
 
@@ -138,11 +148,10 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
                   </div>
                   <select
                     name="status"
-                    value={editedItem.status || ''}
+                    value={editedItem.potential_discard_sell || 'Keep'}
                     onChange={handleChange}
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    <option value="">Select Status</option>
                     <option value="Keep">Keep</option>
                     <option value="Sell">Sell</option>
                     <option value="Discard">Discard</option>

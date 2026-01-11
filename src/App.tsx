@@ -23,7 +23,7 @@ export default function App() {
     current_location: '',
     intended_location: '',
     owner: '',
-    status: '',
+    potential_discard_sell: '',
     notes: ''
   });
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
@@ -78,7 +78,10 @@ export default function App() {
 
   const handleAddItem = async (itemData) => {
     try {
-      const newItem = await api.createItem(itemData);
+      const newItem = await api.createItem({
+        ...itemData,
+        status: itemData.status || ''
+      });
       setItems([newItem, ...items]);
     } catch (error) {
       console.error('Error adding item:', error);
@@ -97,7 +100,10 @@ export default function App() {
 
   const handleUpdateItem = async (updatedItem) => {
     try {
-      const updated = await api.updateItem(updatedItem.id, updatedItem);
+      const updated = await api.updateItem(updatedItem.id, {
+        ...updatedItem,
+        status: updatedItem.status || ''
+      });
       setItems(items.map(item => item.id === updated.id ? updated : item));
     } catch (error) {
       console.error('Error updating item:', error);
@@ -114,13 +120,20 @@ export default function App() {
       current_location: '',
       intended_location: '',
       owner: '',
-      status: '',
+      potential_discard_sell: null,
       notes: ''
     });
   };
 
   const handleAddChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setNewItem({ ...newItem, [e.target.name]: e.target.value });
+    if (e.target.name === 'status') {
+      setNewItem({ 
+        ...newItem, 
+        potential_discard_sell: e.target.value === 'Keep' ? null : e.target.value 
+      });
+    } else {
+      setNewItem({ ...newItem, [e.target.name]: e.target.value });
+    }
   };
 
   if (loading) return <div className="text-center p-4">Loading...</div>;
@@ -271,11 +284,10 @@ export default function App() {
                   </div>
                   <select
                     name="status"
-                    value={newItem.status}
+                    value={newItem.potential_discard_sell || 'Keep'}
                     onChange={handleAddChange}
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    <option value="">Select Status</option>
                     <option value="Keep">Keep</option>
                     <option value="Sell">Sell</option>
                     <option value="Discard">Discard</option>
