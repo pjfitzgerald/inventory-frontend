@@ -1,5 +1,9 @@
-// src/components/SearchBar.tsx
-export function SearchBar({ value, onChange }) {
+interface SearchBarProps {
+  value: string;
+  onChange: (value: string) => void;
+}
+
+export function SearchBar({ value, onChange }: SearchBarProps) {
   return (
     <input
       type="text"

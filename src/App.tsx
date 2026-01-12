@@ -1,40 +1,41 @@
 import React, { useState, useEffect } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { ItemList } from './components/ItemList';
-import { api } from './services/api';
-
+import { api, Item } from './services/api';
 
 export default function App() {
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
   const [selectedOwner, setSelectedOwner] = useState('');
   const [selectedIntendedLocation, setSelectedIntendedLocation] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState(''); // for sell/discard
-  const [filteredItems, setFilteredItems] = useState([]);
+  const [selectedStatus, setSelectedStatus] = useState('');
+  const [filteredItems, setFilteredItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [newItem, setNewItem] = useState({
     name: '',
+    quantity: '',
+    weight: '',
     category: '',
     current_location: '',
     intended_location: '',
     owner: '',
-    potential_discard_sell: '',
+    status: 'Keep',
     notes: ''
   });
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
 
 
-  // Get unique categories from items
+  // Get unique values for filter dropdowns
   const categories = [...new Set(items.map(item => item.category).filter(Boolean))];
-  const tags = [...new Set(items.flatMap(item => item.tags || []))];
+  // const tags = [...new Set(items.flatMap(item => item.tags || []))]; // TODO: Add tag filter UI
   const locations = [...new Set(items.map(item => item.current_location).filter(Boolean))];
-  const owners = [...new Set(items.map(item => item.owner).filter(Boolean))];
-  const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))];
+  // const owners = [...new Set(items.map(item => item.owner).filter(Boolean))]; // TODO: Add owner filter UI
+  // const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))]; // TODO: Add intended location filter UI
   const statuses = ['Keep', 'Sell', 'Discard'];
 
     useEffect(() => {
@@ -76,34 +77,27 @@ export default function App() {
     }
   };
 
-  const handleAddItem = async (itemData) => {
+  const handleAddItem = async (itemData: Partial<Item>) => {
     try {
-      const newItem = await api.createItem({
-        ...itemData,
-        status: itemData.status || ''
-      });
-      setItems([newItem, ...items]);
+      const createdItem = await api.createItem(itemData);
+      setItems([createdItem, ...items]);
     } catch (error) {
       console.error('Error adding item:', error);
     }
   };
 
-  const handleDeleteItem = async (id) => {
+  const handleDeleteItem = async (id: number) => {
     try {
       await api.deleteItem(id);
       setItems(items.filter(item => item.id !== id));
     } catch (error) {
       console.error('Error deleting item:', error);
-      // Handle error (show notification, etc.)
     }
   };
 
-  const handleUpdateItem = async (updatedItem) => {
+  const handleUpdateItem = async (updatedItem: Item) => {
     try {
-      const updated = await api.updateItem(updatedItem.id, {
-        ...updatedItem,
-        status: updatedItem.status || ''
-      });
+      const updated = await api.updateItem(updatedItem.id, updatedItem);
       setItems(items.map(item => item.id === updated.id ? updated : item));
     } catch (error) {
       console.error('Error updating item:', error);
@@ -112,28 +106,28 @@ export default function App() {
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await handleAddItem(newItem);
+    const itemToAdd = {
+      ...newItem,
+      quantity: newItem.quantity ? Number(newItem.quantity) : undefined,
+      weight: newItem.weight ? Number(newItem.weight) : undefined
+    };
+    await handleAddItem(itemToAdd);
     setIsAddingItem(false);
     setNewItem({
       name: '',
+      quantity: '',
+      weight: '',
       category: '',
       current_location: '',
       intended_location: '',
       owner: '',
-      potential_discard_sell: null,
+      status: 'Keep',
       notes: ''
     });
   };
 
   const handleAddChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    if (e.target.name === 'status') {
-      setNewItem({ 
-        ...newItem, 
-        potential_discard_sell: e.target.value === 'Keep' ? null : e.target.value 
-      });
-    } else {
-      setNewItem({ ...newItem, [e.target.name]: e.target.value });
-    }
+    setNewItem({ ...newItem, [e.target.name]: e.target.value });
   };
 
   if (loading) return <div className="text-center p-4">Loading...</div>;
@@ -254,6 +248,23 @@ export default function App() {
                   />
                   <div className="grid grid-cols-2 gap-4">
                     <input
+                      name="quantity"
+                      type="number"
+                      value={newItem.quantity}
+                      onChange={handleAddChange}
+                      placeholder="Quantity"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
+                      name="weight"
+                      type="number"
+                      step="0.01"
+                      value={newItem.weight}
+                      onChange={handleAddChange}
+                      placeholder="Weight"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
                       name="category"
                       value={newItem.category}
                       onChange={handleAddChange}
@@ -284,7 +295,7 @@ export default function App() {
                   </div>
                   <select
                     name="status"
-                    value={newItem.potential_discard_sell || 'Keep'}
+                    value={newItem.status}
                     onChange={handleAddChange}
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >

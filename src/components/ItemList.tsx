@@ -1,26 +1,15 @@
 import React, { useState } from 'react';
-
-interface Item {
-  id: string;
-  name: string;
-  category?: string;
-  current_location?: string;
-  intended_location?: string;
-  owner?: string;
-  potential_discard_sell?: string | null;
-  notes?: string;
-  // Add other fields as needed
-}
+import { Item } from '../services/api';
 
 interface ItemListProps {
   items: Item[];
-  onDelete: (id: string) => void;
+  onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
 }
 
 export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
 
   const handleExpand = (item: Item) => {
@@ -48,15 +37,11 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     if (editedItem) {
-      const value = e.target.value;
-      if (e.target.name === 'status') {
-        // Map status to potential_discard_sell
-        setEditedItem({ 
-          ...editedItem, 
-          potential_discard_sell: value === 'Keep' ? null : value 
-        });
+      const { name, value } = e.target;
+      if (name === 'quantity' || name === 'weight') {
+        setEditedItem({ ...editedItem, [name]: value ? Number(value) : undefined });
       } else {
-        setEditedItem({ ...editedItem, [e.target.name]: value });
+        setEditedItem({ ...editedItem, [name]: value });
       }
     }
   };
@@ -118,6 +103,23 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
                   />
                   <div className="grid grid-cols-2 gap-4">
                     <input
+                      name="quantity"
+                      type="number"
+                      value={editedItem.quantity || ''}
+                      onChange={handleChange}
+                      placeholder="Quantity"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
+                      name="weight"
+                      type="number"
+                      step="0.01"
+                      value={editedItem.weight || ''}
+                      onChange={handleChange}
+                      placeholder="Weight"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
                       name="category"
                       value={editedItem.category || ''}
                       onChange={handleChange}
@@ -148,7 +150,7 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
                   </div>
                   <select
                     name="status"
-                    value={editedItem.potential_discard_sell || 'Keep'}
+                    value={editedItem.status || 'Keep'}
                     onChange={handleChange}
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
@@ -170,24 +172,28 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
               ) : (
                 <div className="space-y-2 text-gray-600">
                   {Object.entries({
+                    Quantity: item.quantity,
+                    Weight: item.weight,
                     Location: item.current_location,
                     Category: item.category,
                     Owner: item.owner,
                     "Intended Location": item.intended_location,
                     Status: item.status,
                     Notes: item.notes
-                  }).filter(([_, value]) => value && value.trim() !== '').length === 0 ? (
+                  }).filter(([_, value]) => value !== undefined && value !== null && String(value).trim() !== '').length === 0 ? (
                     <p className="text-gray-500 italic">No additional details available for this item.</p>
                   ) : (
                     Object.entries({
+                      Quantity: item.quantity,
+                      Weight: item.weight,
                       Location: item.current_location,
                       Category: item.category,
                       Owner: item.owner,
                       "Intended Location": item.intended_location,
                       Status: item.status,
                       Notes: item.notes
-                    }).map(([label, value]) => 
-                      value && value.trim() !== '' ? (
+                    }).map(([label, value]) =>
+                      value !== undefined && value !== null && String(value).trim() !== '' ? (
                         <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
                       ) : null
                     )

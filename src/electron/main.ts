@@ -32,7 +32,7 @@ function createWindow() {
   mainWindow.loadURL(startURL);
 
     // Add error handling
-  mainWindow.webContents.on('did-fail-load', (event: any, errorCode: any, errorDescription: any) => {
+  mainWindow.webContents.on('did-fail-load', (_event: any, errorCode: any, errorDescription: any) => {
     console.error('Failed to load:', errorCode, errorDescription);
   });
 

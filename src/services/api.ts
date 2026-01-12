@@ -1,6 +1,16 @@
-interface Item {
-  id?: number;
-  // Add other item properties here
+export interface Item {
+  id: number;
+  name: string;
+  quantity?: number;
+  category?: string;
+  tags?: string[];
+  current_location?: string;
+  intended_location?: string;
+  owner?: string;
+  weight?: number;
+  status?: string;
+  notes?: string;
+  location_notes?: string;
 }
 
 const API_BASE_URL = 'http://localhost:3000/api/v1';
@@ -29,7 +39,7 @@ export const api = {
     }
   },
 
-  async createItem(itemData: Omit<Item, 'id'>): Promise<Item> {
+  async createItem(itemData: Partial<Omit<Item, 'id'>>): Promise<Item> {
     try {
       const response = await fetch(`${API_BASE_URL}/items`, {
         method: 'POST',
