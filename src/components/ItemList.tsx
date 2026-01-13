@@ -4,6 +4,7 @@ import { Item } from '../services/api';
 interface ItemListProps {
   items: Item[];
   selectedIndex: number;
+  isAddingItem?: boolean;
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
 }
@@ -17,7 +18,7 @@ export interface ItemListHandle {
 }
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, onDelete, onUpdate }, ref) => {
+  ({ items, selectedIndex, isAddingItem = false, onDelete, onUpdate }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -118,7 +119,9 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
           <div
             className={`p-2 flex justify-between items-center cursor-pointer transition-colors ${
               index === selectedIndex
-                ? 'bg-blue-50 border-l-4 border-blue-500'
+                ? isAddingItem
+                  ? 'bg-gray-50 border-l-4 border-gray-300'
+                  : 'bg-blue-50 border-l-4 border-blue-500'
                 : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
             }`}
             onClick={() => handleExpand(item)}

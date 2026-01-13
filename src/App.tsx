@@ -33,6 +33,7 @@ export default function App() {
   // Refs for keyboard navigation
   const searchInputRef = useRef<HTMLInputElement>(null);
   const itemListRef = useRef<ItemListHandle>(null);
+  const addItemNameRef = useRef<HTMLInputElement>(null);
 
   // Get unique values for filter dropdowns
   const categories = [...new Set(items.map(item => item.category).filter(Boolean))];
@@ -88,29 +89,17 @@ export default function App() {
       return;
     }
 
-    // Escape: Close add item, close details, clear search, or blur input
+    // Escape: Blur input, or close panels
     if (e.key === 'Escape') {
-      // If adding item, close it (with confirmation if there's data)
-      if (isAddingItem) {
-        const hasData = newItem.name || newItem.category || newItem.current_location ||
-                        newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
-        if (hasData) {
-          if (window.confirm('Abandon adding this item?')) {
-            setIsAddingItem(false);
-            setNewItem({
-              name: '', quantity: '', weight: '', category: '',
-              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
-            });
-          }
-        } else {
-          setIsAddingItem(false);
-        }
+      // If in any input, just blur it first (exit input mode)
+      if (isInInput) {
+        (target as HTMLInputElement).blur();
         return;
       }
 
-      // If in input, just blur (exit input) - don't clear search yet
-      if (isInInput) {
-        (target as HTMLInputElement).blur();
+      // If adding item (but not in input), close the form
+      if (isAddingItem) {
+        setIsAddingItem(false);
         return;
       }
 
@@ -170,10 +159,31 @@ export default function App() {
       return;
     }
 
-    // a: Add new item
+    // a: Toggle add item form (focus name field when opening)
     if (e.key === 'a') {
       e.preventDefault();
-      setIsAddingItem(true);
+      if (isAddingItem) {
+        setIsAddingItem(false);
+      } else {
+        setIsAddingItem(true);
+        setTimeout(() => addItemNameRef.current?.focus(), 0);
+      }
+      return;
+    }
+
+    // c: Clear add item form (with confirmation if has data)
+    if (e.key === 'c') {
+      e.preventDefault();
+      const hasData = newItem.name || newItem.category || newItem.current_location ||
+                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
+      if (hasData) {
+        if (window.confirm('Clear all fields and abandon this item?')) {
+          setNewItem({
+            name: '', quantity: '', weight: '', category: '',
+            current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
+          });
+        }
+      }
       return;
     }
 
@@ -374,6 +384,7 @@ export default function App() {
               <div className="p-4 bg-gray-50">
                 <form onSubmit={handleAddSubmit} className="space-y-4">
                   <input
+                    ref={addItemNameRef}
                     name="name"
                     value={newItem.name}
                     onChange={handleAddChange}
@@ -449,14 +460,17 @@ export default function App() {
                     <button type="submit" className="flex-1 p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
                       Add Item
                     </button>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => setIsAddingItem(false)}
                       className="p-2 text-gray-600 hover:text-gray-800"
                     >
                       Cancel
                     </button>
                   </div>
+                  <p className="text-xs text-gray-400 text-center">
+                    <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">Esc</kbd> to exit field, then <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">a</kbd> to hide (keeps data) or <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">c</kbd> to clear
+                  </p>
                 </form>
               </div>
             )}
@@ -466,6 +480,7 @@ export default function App() {
             ref={itemListRef}
             items={filteredItems}
             selectedIndex={selectedIndex}
+            isAddingItem={isAddingItem}
             onDelete={handleDeleteItem}
             onUpdate={handleUpdateItem}
           />
