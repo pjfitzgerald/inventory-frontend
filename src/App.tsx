@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchBar } from './components/SearchBar';
-import { ItemList } from './components/ItemList';
+import { ItemList, ItemListHandle } from './components/ItemList';
 import { api, Item } from './services/api';
 
 export default function App() {
@@ -28,7 +28,11 @@ export default function App() {
     notes: ''
   });
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
+  // Refs for keyboard navigation
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const itemListRef = useRef<ItemListHandle>(null);
 
   // Get unique values for filter dropdowns
   const categories = [...new Set(items.map(item => item.category).filter(Boolean))];
@@ -53,15 +57,146 @@ export default function App() {
     if (selectedStatus) filtered = filtered.filter(item => item.status === selectedStatus);
     
     if (searchQuery) {
+      const query = searchQuery.toLowerCase();
       filtered = filtered.filter(item =>
-        item.name.toLowerCase().includes(searchQuery.toLowerCase())
+        item.name.toLowerCase().includes(query) ||
+        item.current_location?.toLowerCase().includes(query) ||
+        item.notes?.toLowerCase().includes(query)
       );
     }
     
     setFilteredItems(filtered);
   }, [searchQuery, items, selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]);
 
+  // Reset selection when filtered items change
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [filteredItems.length]);
 
+  // Keyboard navigation handler
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Don't handle shortcuts when typing in input fields (except for specific keys)
+    const target = e.target as HTMLElement;
+    const isInInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+    const isInEditMode = itemListRef.current?.isEditing();
+
+    // Ctrl/Cmd + F: Focus search
+    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+      return;
+    }
+
+    // Escape: Close add item, close details, clear search, or blur input
+    if (e.key === 'Escape') {
+      // If adding item, close it (with confirmation if there's data)
+      if (isAddingItem) {
+        const hasData = newItem.name || newItem.category || newItem.current_location ||
+                        newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
+        if (hasData) {
+          if (window.confirm('Abandon adding this item?')) {
+            setIsAddingItem(false);
+            setNewItem({
+              name: '', quantity: '', weight: '', category: '',
+              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
+            });
+          }
+        } else {
+          setIsAddingItem(false);
+        }
+        return;
+      }
+
+      // If in input, just blur (exit input) - don't clear search yet
+      if (isInInput) {
+        (target as HTMLInputElement).blur();
+        return;
+      }
+
+      // If editing, close edit mode
+      if (isInEditMode) {
+        itemListRef.current?.closeAll();
+        return;
+      }
+
+      // If search has content, clear it
+      if (searchQuery) {
+        setSearchQuery('');
+        return;
+      }
+
+      // Otherwise close any expanded items
+      itemListRef.current?.closeAll();
+      return;
+    }
+
+    // Don't process other shortcuts when in input/edit mode
+    if (isInInput || isInEditMode) return;
+
+    // Navigation: j/k or Arrow Up/Down
+    if (e.key === 'j' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => Math.min(prev + 1, filteredItems.length - 1));
+      return;
+    }
+
+    if (e.key === 'k' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => Math.max(prev - 1, 0));
+      return;
+    }
+
+    // Enter: Toggle expand
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      itemListRef.current?.toggleExpand();
+      return;
+    }
+
+    // e: Edit selected item
+    if (e.key === 'e') {
+      e.preventDefault();
+      itemListRef.current?.toggleEdit();
+      return;
+    }
+
+    // d or Delete: Delete selected item
+    if (e.key === 'd' || e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      if (window.confirm('Delete this item?')) {
+        itemListRef.current?.deleteSelected();
+      }
+      return;
+    }
+
+    // a: Add new item
+    if (e.key === 'a') {
+      e.preventDefault();
+      setIsAddingItem(true);
+      return;
+    }
+
+    // f: Toggle filters pane
+    if (e.key === 'f') {
+      e.preventDefault();
+      setIsFiltersVisible(prev => !prev);
+      return;
+    }
+
+    // /: Focus search (vim-style)
+    if (e.key === '/') {
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      return;
+    }
+  }, [filteredItems.length, searchQuery, isAddingItem, newItem]);
+
+  // Attach keyboard listener
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
 
   const fetchItems = async () => {
     try {
@@ -221,7 +356,7 @@ export default function App() {
 
         {/* Search Bar */}
         <div className="mb-4">
-          <SearchBar value={searchQuery} onChange={setSearchQuery} />
+          <SearchBar ref={searchInputRef} value={searchQuery} onChange={setSearchQuery} />
         </div>
 
         {/* Item List */}
@@ -327,7 +462,13 @@ export default function App() {
             )}
           </div>
 
-          <ItemList items={filteredItems} onDelete={handleDeleteItem} onUpdate={handleUpdateItem} />
+          <ItemList
+            ref={itemListRef}
+            items={filteredItems}
+            selectedIndex={selectedIndex}
+            onDelete={handleDeleteItem}
+            onUpdate={handleUpdateItem}
+          />
         </div>
       </div>
     </div>

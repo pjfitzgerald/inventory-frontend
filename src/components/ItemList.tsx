@@ -1,16 +1,75 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { Item } from '../services/api';
 
 interface ItemListProps {
   items: Item[];
+  selectedIndex: number;
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
 }
 
-export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
+export interface ItemListHandle {
+  toggleExpand: () => void;
+  toggleEdit: () => void;
+  deleteSelected: () => void;
+  isEditing: () => boolean;
+  closeAll: () => void;
+}
+
+export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
+  ({ items, selectedIndex, onDelete, onUpdate }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
+
+  // Expose methods to parent via ref
+  useImperativeHandle(ref, () => ({
+    toggleExpand: () => {
+      const item = items[selectedIndex];
+      if (item) {
+        if (expandedId === item.id) {
+          setExpandedId(null);
+          setEditingId(null);
+        } else {
+          setExpandedId(item.id);
+          setEditingId(null);
+          setEditedItem(item);
+        }
+      }
+    },
+    toggleEdit: () => {
+      const item = items[selectedIndex];
+      if (item && expandedId === item.id) {
+        if (editingId === item.id) {
+          setEditingId(null);
+        } else {
+          setEditingId(item.id);
+          setEditedItem({ ...item });
+        }
+      }
+    },
+    deleteSelected: () => {
+      const item = items[selectedIndex];
+      if (item) {
+        onDelete(item.id);
+      }
+    },
+    isEditing: () => editingId !== null,
+    closeAll: () => {
+      setExpandedId(null);
+      setEditingId(null);
+    }
+  }));
+
+  // Auto-expand when selection changes to keep selected item visible
+  useEffect(() => {
+    // Scroll selected item into view
+    const selectedItem = items[selectedIndex];
+    if (selectedItem) {
+      const element = document.getElementById(`item-${selectedItem.id}`);
+      element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [selectedIndex, items]);
 
   const handleExpand = (item: Item) => {
     if (expandedId === item.id) {
@@ -26,10 +85,8 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
   const handleEdit = (item: Item, e: React.MouseEvent) => {
     e.stopPropagation();
     if (editingId === item.id) {
-      // Cancel editing
       setEditingId(null);
     } else {
-      // Start editing
       setEditingId(item.id);
       setEditedItem({ ...item });
     }
@@ -56,10 +113,14 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
 
   return (
     <>
-      {items.map((item) => (
-        <div key={item.id} className="divide-y divide-gray-100">
-          <div 
-            className="p-2 bg-white hover:bg-gray-50 flex justify-between items-center cursor-pointer"
+      {items.map((item, index) => (
+        <div key={item.id} id={`item-${item.id}`} className="divide-y divide-gray-100">
+          <div
+            className={`p-2 flex justify-between items-center cursor-pointer transition-colors ${
+              index === selectedIndex
+                ? 'bg-blue-50 border-l-4 border-blue-500'
+                : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
+            }`}
             onClick={() => handleExpand(item)}
           >
             <div className="flex items-center gap-4">
@@ -206,4 +267,4 @@ export function ItemList({ items, onDelete, onUpdate }: ItemListProps) {
       ))}
     </>
   );
-}
+});
