@@ -126,12 +126,10 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
             }`}
             onClick={() => handleExpand(item)}
           >
-            <div className="flex items-center gap-4">
-              <span className="font-medium">{item.name}</span>
-              <span className="text-gray-500 text-sm">
-                {item.current_location}
-                {item.category && ` • ${item.category}`}
-              </span>
+            <div className="grid grid-cols-3 gap-4 flex-1 min-w-0">
+              <span className="font-medium truncate">{item.name}</span>
+              <span className="text-gray-500 text-sm truncate">{item.category || '—'}</span>
+              <span className="text-gray-500 text-sm truncate">{item.current_location || '—'}</span>
             </div>
             <div className="flex items-center gap-2">
               {expandedId === item.id && (

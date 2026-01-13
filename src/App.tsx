@@ -476,6 +476,16 @@ export default function App() {
             )}
           </div>
 
+          {/* Column Headers */}
+          <div className="p-2 bg-gray-100 border-b flex justify-between items-center">
+            <div className="grid grid-cols-3 gap-4 flex-1 min-w-0">
+              <span className="text-xs font-semibold text-gray-500 uppercase">Name</span>
+              <span className="text-xs font-semibold text-gray-500 uppercase">Category</span>
+              <span className="text-xs font-semibold text-gray-500 uppercase">Location</span>
+            </div>
+            <div className="w-24"></div> {/* Spacer for action buttons */}
+          </div>
+
           <ItemList
             ref={itemListRef}
             items={filteredItems}
