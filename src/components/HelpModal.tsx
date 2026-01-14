@@ -8,9 +8,12 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
   const shortcuts = [
     { key: 'j / ↓', description: 'Move selection down' },
     { key: 'k / ↑', description: 'Move selection up' },
+    { key: 'Ctrl/Cmd + ↑', description: 'Jump to top of list' },
+    { key: 'Ctrl/Cmd + ↓', description: 'Jump to bottom of list' },
     { key: 'Shift + j/k', description: 'Multi-select items while navigating' },
-    { key: 'Ctrl/Cmd + Click', description: 'Toggle item in selection' },
-    { key: 'Enter', description: 'Expand/collapse selected item details' },
+    { key: 'Click', description: 'Select item' },
+    { key: 'Ctrl/Cmd + Click', description: 'Toggle item in multi-selection' },
+    { key: 'Space', description: 'Expand/collapse selected item details' },
     { key: 'e', description: 'Edit selected item (or bulk edit if multiple selected)' },
     { key: 't', description: 'Add tags to selected item' },
     { key: 'd / Delete', description: 'Delete selected item' },
@@ -24,6 +27,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
   ];
 
   const features = [
+    {
+      title: 'Search',
+      description: 'Search across name, location, category, tags, and notes. Use field-specific search with "field:value" syntax (e.g., "name:pouch", "tag:electronics", "location:kitchen", "cat:tools").'
+    },
     {
       title: 'Bulk Editing',
       description: 'Select multiple items using Shift+navigation or Ctrl/Cmd+click, then press "e" to open the bulk edit modal. You can set, add, remove, or clear values for multiple items at once.'

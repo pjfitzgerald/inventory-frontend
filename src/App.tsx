@@ -101,12 +101,57 @@ export default function App() {
     if (selectedStatus) filtered = filtered.filter(item => item.status === selectedStatus);
 
     if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(item =>
-        item.name.toLowerCase().includes(query) ||
-        item.current_location?.toLowerCase().includes(query) ||
-        item.notes?.toLowerCase().includes(query)
-      );
+      // Check for field-specific search (e.g., "name:pouch" or "location:kitchen")
+      const fieldSearchMatch = searchQuery.match(/^(\w+):(.+)$/);
+
+      if (fieldSearchMatch) {
+        const [, fieldName, searchValue] = fieldSearchMatch;
+        const query = searchValue.toLowerCase().trim();
+        const field = fieldName.toLowerCase();
+
+        filtered = filtered.filter(item => {
+          switch (field) {
+            case 'name':
+              return item.name.toLowerCase().includes(query);
+            case 'location':
+            case 'loc':
+              return item.current_location?.toLowerCase().includes(query);
+            case 'category':
+            case 'cat':
+              return item.category?.toLowerCase().includes(query);
+            case 'tag':
+            case 'tags':
+              return item.tags?.some(t => t.toLowerCase().includes(query));
+            case 'owner':
+              return item.owner?.toLowerCase().includes(query);
+            case 'status':
+              return item.status?.toLowerCase().includes(query);
+            case 'notes':
+            case 'note':
+              return item.notes?.toLowerCase().includes(query);
+            case 'intended':
+            case 'intended_location':
+              return item.intended_location?.toLowerCase().includes(query);
+            default:
+              // If field not recognized, search all fields
+              return item.name.toLowerCase().includes(query) ||
+                item.current_location?.toLowerCase().includes(query) ||
+                item.category?.toLowerCase().includes(query) ||
+                item.tags?.some(t => t.toLowerCase().includes(query)) ||
+                item.notes?.toLowerCase().includes(query);
+          }
+        });
+      } else {
+        // General search across multiple fields including tags
+        const query = searchQuery.toLowerCase();
+        filtered = filtered.filter(item =>
+          item.name.toLowerCase().includes(query) ||
+          item.current_location?.toLowerCase().includes(query) ||
+          item.category?.toLowerCase().includes(query) ||
+          item.tags?.some(t => t.toLowerCase().includes(query)) ||
+          item.notes?.toLowerCase().includes(query)
+        );
+      }
     }
 
     // Sort the filtered results
@@ -170,6 +215,20 @@ export default function App() {
       e.preventDefault();
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
+      return;
+    }
+
+    // Ctrl/Cmd + Up/Down: Jump to top/bottom of list
+    if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(0);
+      setSelectedIds(new Set());
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(Math.max(0, filteredItems.length - 1));
+      setSelectedIds(new Set());
       return;
     }
 
@@ -249,8 +308,8 @@ export default function App() {
       return;
     }
 
-    // Enter: Toggle expand
-    if (e.key === 'Enter') {
+    // Space: Toggle expand details
+    if (e.key === ' ') {
       e.preventDefault();
       itemListRef.current?.toggleExpand();
       return;
@@ -586,11 +645,16 @@ export default function App() {
       <div className="max-w-6xl mx-auto w-full flex flex-col flex-1 min-h-0">
         {/* Header Section */}
         <div className="mb-4 flex justify-between items-center flex-shrink-0">
-          <div className="font-medium">
-            Total Items: {items.length}
-            {filteredItems.length !== items.length && (
-              <span className="text-gray-500 ml-2">({filteredItems.length} shown)</span>
-            )}
+          <div className="flex items-baseline gap-6">
+            <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-2xl text-gray-700">
+              inventory
+            </h1>
+            <div className="font-medium text-sm text-gray-500">
+              {items.length} items
+              {filteredItems.length !== items.length && (
+                <span className="ml-1">({filteredItems.length} shown)</span>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <button

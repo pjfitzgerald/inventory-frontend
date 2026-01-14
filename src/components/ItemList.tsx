@@ -185,11 +185,8 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
             }`}
             onClick={(e) => {
-              if (e.ctrlKey || e.metaKey) {
-                onToggleSelect(item.id, index, true);
-              } else {
-                handleExpand(item);
-              }
+              // Click to select, Ctrl/Cmd+click for multi-select
+              onToggleSelect(item.id, index, e.ctrlKey || e.metaKey);
             }}
           >
             <div
