@@ -3,18 +3,19 @@ import { forwardRef } from 'react';
 interface SearchBarProps {
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 }
 
 export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
-  ({ value, onChange }, ref) => {
+  ({ value, onChange, placeholder = "Search items..." }, ref) => {
     return (
       <input
         ref={ref}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search items... (Ctrl+F)"
-        className="w-full p-3 mb-4 border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+        placeholder={placeholder}
+        className="w-full p-3 border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
       />
     );
   }

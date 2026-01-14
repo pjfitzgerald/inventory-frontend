@@ -44,11 +44,10 @@ export default function App() {
     return (saved as 'asc' | 'desc') || 'desc';
   });
 
-  // Column configuration
+  // Column configuration (name is always shown separately, not as a column)
   const allColumns: { key: keyof Item; label: string }[] = [
-    { key: 'name', label: 'Name' },
-    { key: 'category', label: 'Category' },
     { key: 'current_location', label: 'Location' },
+    { key: 'category', label: 'Category' },
     { key: 'created_at', label: 'Added' },
     { key: 'quantity', label: 'Quantity' },
     { key: 'weight', label: 'Weight' },
@@ -59,12 +58,14 @@ export default function App() {
     { key: 'notes', label: 'Notes' },
     { key: 'updated_at', label: 'Updated' },
   ];
-  const defaultColumns: (keyof Item)[] = ['name', 'current_location', 'category', 'created_at'];
+  const defaultColumns: (keyof Item)[] = ['current_location', 'category', 'created_at'];
   const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(() => {
     const saved = localStorage.getItem('inventory-visible-columns');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        // Filter out 'name' from saved columns since it's now always shown separately
+        const parsed = JSON.parse(saved) as (keyof Item)[];
+        return parsed.filter(col => col !== 'name');
       } catch {
         return defaultColumns;
       }
@@ -283,10 +284,17 @@ export default function App() {
     if (key === 'j' || e.key === 'ArrowDown') {
       e.preventDefault();
       const newIndex = Math.min(selectedIndex + 1, filteredItems.length - 1);
-      if (e.shiftKey && filteredItems[selectedIndex]) {
-        // Add current item to selection, then move
-        setSelectedIds(prev => new Set([...prev, filteredItems[selectedIndex].id]));
-      } else if (!e.shiftKey) {
+      if (e.shiftKey) {
+        // Add both current and new item to selection
+        const currentItem = filteredItems[selectedIndex];
+        const newItem = filteredItems[newIndex];
+        setSelectedIds(prev => {
+          const newSet = new Set(prev);
+          if (currentItem) newSet.add(currentItem.id);
+          if (newItem) newSet.add(newItem.id);
+          return newSet;
+        });
+      } else {
         // Clear selection when navigating without shift
         setSelectedIds(new Set());
       }
@@ -297,10 +305,17 @@ export default function App() {
     if (key === 'k' || e.key === 'ArrowUp') {
       e.preventDefault();
       const newIndex = Math.max(selectedIndex - 1, 0);
-      if (e.shiftKey && filteredItems[selectedIndex]) {
-        // Add current item to selection, then move
-        setSelectedIds(prev => new Set([...prev, filteredItems[selectedIndex].id]));
-      } else if (!e.shiftKey) {
+      if (e.shiftKey) {
+        // Add both current and new item to selection
+        const currentItem = filteredItems[selectedIndex];
+        const newItem = filteredItems[newIndex];
+        setSelectedIds(prev => {
+          const newSet = new Set(prev);
+          if (currentItem) newSet.add(currentItem.id);
+          if (newItem) newSet.add(newItem.id);
+          return newSet;
+        });
+      } else {
         // Clear selection when navigating without shift
         setSelectedIds(new Set());
       }
@@ -645,17 +660,9 @@ export default function App() {
       <div className="max-w-6xl mx-auto w-full flex flex-col flex-1 min-h-0">
         {/* Header Section */}
         <div className="mb-4 flex justify-between items-center flex-shrink-0">
-          <div className="flex items-baseline gap-6">
-            <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-2xl text-gray-700">
-              inventory
-            </h1>
-            <div className="font-medium text-sm text-gray-500">
-              {items.length} items
-              {filteredItems.length !== items.length && (
-                <span className="ml-1">({filteredItems.length} shown)</span>
-              )}
-            </div>
-          </div>
+          <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-2xl text-gray-700">
+            inventory
+          </h1>
           <div className="flex items-center gap-4">
             <button
               onClick={() => setShowHelp(true)}
@@ -823,7 +830,12 @@ export default function App() {
 
         {/* Search Bar */}
         <div className="mb-4 flex-shrink-0">
-          <SearchBar ref={searchInputRef} value={searchQuery} onChange={setSearchQuery} />
+          <SearchBar
+            ref={searchInputRef}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={`Search ${items.length} items...`}
+          />
         </div>
 
         {/* Item List */}
@@ -933,41 +945,43 @@ export default function App() {
             )}
           </div>
 
-          {/* Column Headers */}
-          <div className="p-2 bg-gray-100 border-b flex justify-between items-center flex-shrink-0">
-            <div
-              className="grid gap-4 flex-1 min-w-0"
-              style={{ gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(0, 1fr))` }}
-            >
-              {visibleColumns.map(colKey => {
-                const col = allColumns.find(c => c.key === colKey);
-                return (
-                  <div
-                    key={colKey}
-                    draggable
-                    onDragStart={() => handleDragStart(colKey)}
-                    onDragOver={(e) => handleDragOver(e, colKey)}
-                    onDragEnd={handleDragEnd}
-                    className={`flex items-center cursor-move ${draggedColumn === colKey ? 'opacity-50' : ''}`}
-                  >
-                    <button
-                      onClick={() => handleSort(colKey)}
-                      className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+          {/* Column Headers (excluding name which is shown separately) */}
+          {visibleColumns.filter(col => col !== 'name').length > 0 && (
+            <div className="p-2 bg-gray-100 border-b flex justify-between items-center flex-shrink-0">
+              <div
+                className="grid gap-4 flex-1 min-w-0"
+                style={{ gridTemplateColumns: `repeat(${visibleColumns.filter(col => col !== 'name').length}, minmax(0, 1fr))` }}
+              >
+                {visibleColumns.filter(colKey => colKey !== 'name').map(colKey => {
+                  const col = allColumns.find(c => c.key === colKey);
+                  return (
+                    <div
+                      key={colKey}
+                      draggable
+                      onDragStart={() => handleDragStart(colKey)}
+                      onDragOver={(e) => handleDragOver(e, colKey)}
+                      onDragEnd={handleDragEnd}
+                      className={`flex items-center cursor-move ${draggedColumn === colKey ? 'opacity-50' : ''}`}
                     >
-                      {col?.label || colKey}
-                      {sortField === colKey && (
-                        <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
+                      <button
+                        onClick={() => handleSort(colKey)}
+                        className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+                      >
+                        {col?.label || colKey}
+                        {sortField === colKey && (
+                          <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              {/* Invisible spacer matching delete button width */}
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 text-sm invisible">Delete</span>
+              </div>
             </div>
-            {/* Invisible spacer matching delete button width */}
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 text-sm invisible">Delete</span>
-            </div>
-          </div>
+          )}
 
           {/* Scrollable Item List */}
           <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-gray-100">

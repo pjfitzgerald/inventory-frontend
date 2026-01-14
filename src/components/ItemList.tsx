@@ -175,7 +175,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       {items.map((item, index) => (
         <div key={item.id} id={`item-${item.id}`} className="divide-y divide-gray-100">
           <div
-            className={`p-2 flex justify-between items-center cursor-pointer transition-colors ${
+            className={`p-3 cursor-pointer transition-colors ${
               selectedIds.has(item.id)
                 ? 'bg-green-50 border-l-4 border-green-500'
                 : index === selectedIndex
@@ -189,38 +189,45 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               onToggleSelect(item.id, index, e.ctrlKey || e.metaKey);
             }}
           >
-            <div
-              className="grid gap-4 flex-1 min-w-0"
-              style={{ gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(0, 1fr))` }}
-            >
-              {visibleColumns.map((col, colIndex) => (
-                <span
-                  key={col}
-                  className={`truncate ${colIndex === 0 ? 'font-medium' : 'text-gray-500 text-sm'}`}
-                >
-                  {formatCellValue(item, col)}
-                </span>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              {expandedId === item.id && (
+            {/* Top row: Name (always visible, full width) */}
+            <div className="flex justify-between items-start mb-1">
+              <span className="font-medium text-gray-900">{item.name}</span>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {expandedId === item.id && (
+                  <button
+                    onClick={(e) => handleEdit(item, e)}
+                    className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                  >
+                    {editingId === item.id ? 'Cancel' : 'Edit'}
+                  </button>
+                )}
                 <button
-                  onClick={(e) => handleEdit(item, e)}
-                  className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(item.id);
+                  }}
+                  className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
                 >
-                  {editingId === item.id ? 'Cancel' : 'Edit'}
+                  Delete
                 </button>
-              )}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(item.id);
-                }}
-                className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
-              >
-                Delete
-              </button>
+              </div>
             </div>
+            {/* Bottom row: Other columns (excluding name) */}
+            {visibleColumns.filter(col => col !== 'name').length > 0 && (
+              <div
+                className="grid gap-4 min-w-0"
+                style={{ gridTemplateColumns: `repeat(${visibleColumns.filter(col => col !== 'name').length}, minmax(0, 1fr))` }}
+              >
+                {visibleColumns.filter(col => col !== 'name').map((col) => (
+                  <span
+                    key={col}
+                    className="truncate text-gray-500 text-sm"
+                  >
+                    {formatCellValue(item, col)}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Expanded Details Section */}
@@ -351,49 +358,45 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                 </form>
               ) : (
                 <div className="space-y-2 text-gray-600">
+                  {/* Always show name */}
+                  <p><span className="font-semibold">Name:</span> {item.name}</p>
                   {Object.entries({
                     Quantity: item.quantity,
                     Weight: item.weight,
-                    Location: item.current_location,
                     Category: item.category,
-                    Owner: item.owner,
+                    Location: item.current_location,
                     "Intended Location": item.intended_location,
+                    "Location Notes": item.location_notes,
+                    Owner: item.owner,
                     Status: item.status,
                     Notes: item.notes
-                  }).filter(([_, value]) => value !== undefined && value !== null && String(value).trim() !== '').length === 0 && (!item.tags || item.tags.length === 0) ? (
-                    <p className="text-gray-500 italic">No additional details available for this item.</p>
-                  ) : (
-                    <>
-                      {Object.entries({
-                        Quantity: item.quantity,
-                        Weight: item.weight,
-                        Location: item.current_location,
-                        Category: item.category,
-                        Owner: item.owner,
-                        "Intended Location": item.intended_location,
-                        Status: item.status,
-                        Notes: item.notes
-                      }).map(([label, value]) =>
-                        value !== undefined && value !== null && String(value).trim() !== '' ? (
-                          <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
-                        ) : null
+                  }).map(([label, value]) =>
+                    value !== undefined && value !== null && String(value).trim() !== '' ? (
+                      <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
+                    ) : null
+                  )}
+                  {item.tags && item.tags.length > 0 && (
+                    <div>
+                      <span className="font-semibold">Tags:</span>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {item.tags.map(tag => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-sm"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {item.created_at && (
+                    <p className="text-xs text-gray-400">
+                      Added: {new Date(item.created_at).toLocaleDateString()}
+                      {item.updated_at && item.updated_at !== item.created_at && (
+                        <span> · Updated: {new Date(item.updated_at).toLocaleDateString()}</span>
                       )}
-                      {item.tags && item.tags.length > 0 && (
-                        <div>
-                          <span className="font-semibold">Tags:</span>
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {item.tags.map(tag => (
-                              <span
-                                key={tag}
-                                className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-sm"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
+                    </p>
                   )}
                 </div>
               )}
