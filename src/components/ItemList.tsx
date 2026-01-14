@@ -5,6 +5,7 @@ interface ItemListProps {
   items: Item[];
   selectedIndex: number;
   selectedIds: Set<number>;
+  visibleColumns: (keyof Item)[];
   isAddingItem?: boolean;
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
@@ -19,8 +20,22 @@ export interface ItemListHandle {
   closeAll: () => void;
 }
 
+// Helper to format cell values
+const formatCellValue = (item: Item, field: keyof Item): string => {
+  const value = item[field];
+  if (value === undefined || value === null) return '—';
+  if (field === 'created_at' || field === 'updated_at') {
+    return new Date(value as string).toLocaleDateString();
+  }
+  if (field === 'tags' && Array.isArray(value)) {
+    return value.length > 0 ? value.join(', ') : '—';
+  }
+  const str = String(value);
+  return str.trim() || '—';
+};
+
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, isAddingItem = false, onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, isAddingItem = false, onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -165,13 +180,18 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               }
             }}
           >
-            <div className="grid grid-cols-4 gap-4 flex-1 min-w-0">
-              <span className="font-medium truncate">{item.name}</span>
-              <span className="text-gray-500 text-sm truncate">{item.category || '—'}</span>
-              <span className="text-gray-500 text-sm truncate">{item.current_location || '—'}</span>
-              <span className="text-gray-500 text-sm truncate">
-                {item.created_at ? new Date(item.created_at).toLocaleDateString() : '—'}
-              </span>
+            <div
+              className="grid gap-4 flex-1 min-w-0"
+              style={{ gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(0, 1fr))` }}
+            >
+              {visibleColumns.map((col, colIndex) => (
+                <span
+                  key={col}
+                  className={`truncate ${colIndex === 0 ? 'font-medium' : 'text-gray-500 text-sm'}`}
+                >
+                  {formatCellValue(item, col)}
+                </span>
+              ))}
             </div>
             <div className="flex items-center gap-2">
               {expandedId === item.id && (

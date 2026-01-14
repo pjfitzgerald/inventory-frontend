@@ -32,8 +32,25 @@ export default function App() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkEdit, setShowBulkEdit] = useState(false);
-  const [sortField, setSortField] = useState<'name' | 'category' | 'current_location' | 'created_at'>('created_at');
+  const [sortField, setSortField] = useState<keyof Item>('created_at');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  // Column configuration
+  const allColumns: { key: keyof Item; label: string }[] = [
+    { key: 'name', label: 'Name' },
+    { key: 'category', label: 'Category' },
+    { key: 'current_location', label: 'Location' },
+    { key: 'created_at', label: 'Added' },
+    { key: 'quantity', label: 'Quantity' },
+    { key: 'weight', label: 'Weight' },
+    { key: 'owner', label: 'Owner' },
+    { key: 'intended_location', label: 'Intended Location' },
+    { key: 'status', label: 'Status' },
+    { key: 'tags', label: 'Tags' },
+    { key: 'notes', label: 'Notes' },
+    { key: 'updated_at', label: 'Updated' },
+  ];
+  const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(['name', 'category', 'current_location', 'created_at']);
 
   // Refs for keyboard navigation
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -73,15 +90,25 @@ export default function App() {
 
     // Sort the filtered results
     filtered = [...filtered].sort((a, b) => {
-      let aVal: string | undefined;
-      let bVal: string | undefined;
+      const aRaw = a[sortField];
+      const bRaw = b[sortField];
 
-      if (sortField === 'created_at') {
-        aVal = a.created_at || '';
-        bVal = b.created_at || '';
+      // Handle different field types
+      let aVal: string | number;
+      let bVal: string | number;
+
+      if (sortField === 'created_at' || sortField === 'updated_at') {
+        aVal = aRaw ? String(aRaw) : '';
+        bVal = bRaw ? String(bRaw) : '';
+      } else if (sortField === 'quantity' || sortField === 'weight') {
+        aVal = typeof aRaw === 'number' ? aRaw : 0;
+        bVal = typeof bRaw === 'number' ? bRaw : 0;
+      } else if (sortField === 'tags') {
+        aVal = Array.isArray(aRaw) ? aRaw.join(', ').toLowerCase() : '';
+        bVal = Array.isArray(bRaw) ? bRaw.join(', ').toLowerCase() : '';
       } else {
-        aVal = (a[sortField] || '').toLowerCase();
-        bVal = (b[sortField] || '').toLowerCase();
+        aVal = (String(aRaw || '')).toLowerCase();
+        bVal = (String(bRaw || '')).toLowerCase();
       }
 
       if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
@@ -348,12 +375,29 @@ export default function App() {
     }
   };
 
-  const handleSort = (field: 'name' | 'category' | 'current_location' | 'created_at') => {
+  const handleSort = (field: keyof Item) => {
     if (sortField === field) {
       setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setSortField(field);
-      setSortDirection(field === 'created_at' ? 'desc' : 'asc');
+      // Default to descending for date fields, ascending for others
+      setSortDirection(field === 'created_at' || field === 'updated_at' ? 'desc' : 'asc');
+    }
+  };
+
+  const addColumn = (field: keyof Item) => {
+    if (!visibleColumns.includes(field)) {
+      setVisibleColumns([...visibleColumns, field]);
+    }
+  };
+
+  const removeColumn = (field: keyof Item) => {
+    if (visibleColumns.length > 1) {
+      setVisibleColumns(visibleColumns.filter(col => col !== field));
+      // If we're removing the sort field, reset to first visible column
+      if (sortField === field) {
+        setSortField(visibleColumns.filter(col => col !== field)[0]);
+      }
     }
   };
 
@@ -664,45 +708,60 @@ export default function App() {
 
           {/* Column Headers */}
           <div className="p-2 bg-gray-100 border-b flex justify-between items-center">
-            <div className="grid grid-cols-4 gap-4 flex-1 min-w-0">
-              <button
-                onClick={() => handleSort('name')}
-                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
-              >
-                Name
-                {sortField === 'name' && (
-                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                )}
-              </button>
-              <button
-                onClick={() => handleSort('category')}
-                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
-              >
-                Category
-                {sortField === 'category' && (
-                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                )}
-              </button>
-              <button
-                onClick={() => handleSort('current_location')}
-                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
-              >
-                Location
-                {sortField === 'current_location' && (
-                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                )}
-              </button>
-              <button
-                onClick={() => handleSort('created_at')}
-                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
-              >
-                Added
-                {sortField === 'created_at' && (
-                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                )}
-              </button>
+            <div
+              className="grid gap-4 flex-1 min-w-0"
+              style={{ gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(0, 1fr))` }}
+            >
+              {visibleColumns.map(colKey => {
+                const col = allColumns.find(c => c.key === colKey);
+                return (
+                  <div key={colKey} className="flex items-center gap-1 group">
+                    <button
+                      onClick={() => handleSort(colKey)}
+                      className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+                    >
+                      {col?.label || colKey}
+                      {sortField === colKey && (
+                        <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                      )}
+                    </button>
+                    {visibleColumns.length > 1 && (
+                      <button
+                        onClick={() => removeColumn(colKey)}
+                        className="text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-xs"
+                        title="Remove column"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <div className="w-24"></div> {/* Spacer for action buttons */}
+            <div className="flex items-center gap-2">
+              {/* Add column dropdown */}
+              {allColumns.filter(c => !visibleColumns.includes(c.key) && c.key !== 'id').length > 0 && (
+                <select
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      addColumn(e.target.value as keyof Item);
+                      e.target.value = '';
+                    }
+                  }}
+                  className="text-xs p-1 border rounded bg-white text-gray-600"
+                  defaultValue=""
+                >
+                  <option value="" disabled>+ Column</option>
+                  {allColumns
+                    .filter(c => !visibleColumns.includes(c.key) && c.key !== 'id')
+                    .map(c => (
+                      <option key={c.key} value={c.key}>{c.label}</option>
+                    ))
+                  }
+                </select>
+              )}
+              <div className="w-20"></div> {/* Spacer for action buttons */}
+            </div>
           </div>
 
           <ItemList
@@ -710,6 +769,7 @@ export default function App() {
             items={filteredItems}
             selectedIndex={selectedIndex}
             selectedIds={selectedIds}
+            visibleColumns={visibleColumns}
             isAddingItem={isAddingItem}
             onDelete={handleDeleteItem}
             onUpdate={handleUpdateItem}
