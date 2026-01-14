@@ -11,6 +11,8 @@ export interface Item {
   status?: string;
   notes?: string;
   location_notes?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 const API_BASE_URL = 'http://localhost:3000/api/v1';

@@ -165,10 +165,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               }
             }}
           >
-            <div className="grid grid-cols-3 gap-4 flex-1 min-w-0">
+            <div className="grid grid-cols-4 gap-4 flex-1 min-w-0">
               <span className="font-medium truncate">{item.name}</span>
               <span className="text-gray-500 text-sm truncate">{item.category || '—'}</span>
               <span className="text-gray-500 text-sm truncate">{item.current_location || '—'}</span>
+              <span className="text-gray-500 text-sm truncate">
+                {item.created_at ? new Date(item.created_at).toLocaleDateString() : '—'}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               {expandedId === item.id && (

@@ -32,6 +32,8 @@ export default function App() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const [sortField, setSortField] = useState<'name' | 'category' | 'current_location' | 'created_at'>('created_at');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
   // Refs for keyboard navigation
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -52,14 +54,14 @@ export default function App() {
   
   useEffect(() => {
     let filtered = items;
-    
+
     if (selectedCategory) filtered = filtered.filter(item => item.category === selectedCategory);
     if (selectedTag) filtered = filtered.filter(item => item.tags?.includes(selectedTag));
     if (selectedLocation) filtered = filtered.filter(item => item.current_location === selectedLocation);
     if (selectedOwner) filtered = filtered.filter(item => item.owner === selectedOwner);
     if (selectedIntendedLocation) filtered = filtered.filter(item => item.intended_location === selectedIntendedLocation);
     if (selectedStatus) filtered = filtered.filter(item => item.status === selectedStatus);
-    
+
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(item =>
@@ -68,9 +70,27 @@ export default function App() {
         item.notes?.toLowerCase().includes(query)
       );
     }
-    
+
+    // Sort the filtered results
+    filtered = [...filtered].sort((a, b) => {
+      let aVal: string | undefined;
+      let bVal: string | undefined;
+
+      if (sortField === 'created_at') {
+        aVal = a.created_at || '';
+        bVal = b.created_at || '';
+      } else {
+        aVal = (a[sortField] || '').toLowerCase();
+        bVal = (b[sortField] || '').toLowerCase();
+      }
+
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+
     setFilteredItems(filtered);
-  }, [searchQuery, items, selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]);
+  }, [searchQuery, items, selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus, sortField, sortDirection]);
 
   // Reset selection when filtered items change
   useEffect(() => {
@@ -328,6 +348,15 @@ export default function App() {
     }
   };
 
+  const handleSort = (field: 'name' | 'category' | 'current_location' | 'created_at') => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection(field === 'created_at' ? 'desc' : 'asc');
+    }
+  };
+
   const handleBulkEdit = async (changes: Partial<Record<keyof Item, { operation: string; value: string | number | string[] }>>) => {
     const selectedItems = items.filter(item => selectedIds.has(item.id));
 
@@ -377,7 +406,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-gray-800 p-4">
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         {/* Header Section */}
         <div className="mb-4 flex justify-between items-center">
           <div className="font-medium">
@@ -575,10 +604,43 @@ export default function App() {
 
           {/* Column Headers */}
           <div className="p-2 bg-gray-100 border-b flex justify-between items-center">
-            <div className="grid grid-cols-3 gap-4 flex-1 min-w-0">
-              <span className="text-xs font-semibold text-gray-500 uppercase">Name</span>
-              <span className="text-xs font-semibold text-gray-500 uppercase">Category</span>
-              <span className="text-xs font-semibold text-gray-500 uppercase">Location</span>
+            <div className="grid grid-cols-4 gap-4 flex-1 min-w-0">
+              <button
+                onClick={() => handleSort('name')}
+                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
+              >
+                Name
+                {sortField === 'name' && (
+                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                )}
+              </button>
+              <button
+                onClick={() => handleSort('category')}
+                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
+              >
+                Category
+                {sortField === 'category' && (
+                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                )}
+              </button>
+              <button
+                onClick={() => handleSort('current_location')}
+                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
+              >
+                Location
+                {sortField === 'current_location' && (
+                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                )}
+              </button>
+              <button
+                onClick={() => handleSort('created_at')}
+                className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1"
+              >
+                Added
+                {sortField === 'created_at' && (
+                  <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                )}
+              </button>
             </div>
             <div className="w-24"></div> {/* Spacer for action buttons */}
           </div>
