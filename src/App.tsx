@@ -29,11 +29,18 @@ export default function App() {
     notes: ''
   });
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
+  const [isColumnsVisible, setIsColumnsVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkEdit, setShowBulkEdit] = useState(false);
-  const [sortField, setSortField] = useState<keyof Item>('created_at');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [sortField, setSortField] = useState<keyof Item>(() => {
+    const saved = localStorage.getItem('inventory-sort-field');
+    return (saved as keyof Item) || 'created_at';
+  });
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(() => {
+    const saved = localStorage.getItem('inventory-sort-direction');
+    return (saved as 'asc' | 'desc') || 'desc';
+  });
 
   // Column configuration
   const allColumns: { key: keyof Item; label: string }[] = [
@@ -50,7 +57,19 @@ export default function App() {
     { key: 'notes', label: 'Notes' },
     { key: 'updated_at', label: 'Updated' },
   ];
-  const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(['name', 'category', 'current_location', 'created_at']);
+  const defaultColumns: (keyof Item)[] = ['name', 'category', 'current_location', 'created_at'];
+  const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(() => {
+    const saved = localStorage.getItem('inventory-visible-columns');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return defaultColumns;
+      }
+    }
+    return defaultColumns;
+  });
+  const [draggedColumn, setDraggedColumn] = useState<keyof Item | null>(null);
 
   // Refs for keyboard navigation
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -123,6 +142,19 @@ export default function App() {
   useEffect(() => {
     setSelectedIndex(0);
   }, [filteredItems.length]);
+
+  // Persist column config to localStorage
+  useEffect(() => {
+    localStorage.setItem('inventory-visible-columns', JSON.stringify(visibleColumns));
+  }, [visibleColumns]);
+
+  useEffect(() => {
+    localStorage.setItem('inventory-sort-field', sortField);
+  }, [sortField]);
+
+  useEffect(() => {
+    localStorage.setItem('inventory-sort-direction', sortDirection);
+  }, [sortDirection]);
 
   // Keyboard navigation handler
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -401,6 +433,35 @@ export default function App() {
     }
   };
 
+  const handleDragStart = (field: keyof Item) => {
+    setDraggedColumn(field);
+  };
+
+  const handleDragOver = (e: React.DragEvent, targetField: keyof Item) => {
+    e.preventDefault();
+    if (!draggedColumn || draggedColumn === targetField) return;
+
+    const dragIndex = visibleColumns.indexOf(draggedColumn);
+    const targetIndex = visibleColumns.indexOf(targetField);
+
+    if (dragIndex === -1 || targetIndex === -1) return;
+
+    const newColumns = [...visibleColumns];
+    newColumns.splice(dragIndex, 1);
+    newColumns.splice(targetIndex, 0, draggedColumn);
+    setVisibleColumns(newColumns);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedColumn(null);
+  };
+
+  const resetColumns = () => {
+    setVisibleColumns(defaultColumns);
+    setSortField('created_at');
+    setSortDirection('desc');
+  };
+
   const handleBulkEdit = async (changes: Partial<Record<keyof Item, { operation: string; value: string | number | string[] }>>) => {
     const selectedItems = items.filter(item => selectedIds.has(item.id));
 
@@ -517,6 +578,15 @@ export default function App() {
               Export CSV
             </button>
             <button
+              onClick={() => setIsColumnsVisible(!isColumnsVisible)}
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+            >
+              <span>Columns</span>
+              <span className="bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full text-sm">
+                {visibleColumns.length}
+              </span>
+            </button>
+            <button
               onClick={() => setIsFiltersVisible(!isFiltersVisible)}
               className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
             >
@@ -589,6 +659,70 @@ export default function App() {
                 className="text-sm text-gray-600 hover:text-gray-800"
               >
                 Reset Filters
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible Columns Config */}
+        {isColumnsVisible && (
+          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50">
+            <div>
+              <label className="block text-sm text-gray-600 mb-2">Visible Columns (drag to reorder)</label>
+              <div className="flex flex-wrap gap-2">
+                {visibleColumns.map(colKey => {
+                  const col = allColumns.find(c => c.key === colKey);
+                  return (
+                    <span
+                      key={colKey}
+                      draggable
+                      onDragStart={() => handleDragStart(colKey)}
+                      onDragOver={(e) => handleDragOver(e, colKey)}
+                      onDragEnd={handleDragEnd}
+                      className={`inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm cursor-move ${
+                        draggedColumn === colKey ? 'opacity-50' : ''
+                      }`}
+                    >
+                      {col?.label || colKey}
+                      {visibleColumns.length > 1 && (
+                        <button
+                          onClick={() => removeColumn(colKey)}
+                          className="text-blue-600 hover:text-blue-800 font-bold ml-1"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm text-gray-600 mb-2">Add Column</label>
+              <div className="flex flex-wrap gap-2">
+                {allColumns
+                  .filter(c => !visibleColumns.includes(c.key) && c.key !== 'id')
+                  .map(col => (
+                    <button
+                      key={col.key}
+                      onClick={() => addColumn(col.key)}
+                      className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300"
+                    >
+                      + {col.label}
+                    </button>
+                  ))
+                }
+                {allColumns.filter(c => !visibleColumns.includes(c.key) && c.key !== 'id').length === 0 && (
+                  <span className="text-gray-500 text-sm italic">All columns visible</span>
+                )}
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                onClick={resetColumns}
+                className="text-sm text-gray-600 hover:text-gray-800"
+              >
+                Reset to Default
               </button>
             </div>
           </div>
@@ -715,7 +849,14 @@ export default function App() {
               {visibleColumns.map(colKey => {
                 const col = allColumns.find(c => c.key === colKey);
                 return (
-                  <div key={colKey} className="flex items-center gap-1 group">
+                  <div
+                    key={colKey}
+                    draggable
+                    onDragStart={() => handleDragStart(colKey)}
+                    onDragOver={(e) => handleDragOver(e, colKey)}
+                    onDragEnd={handleDragEnd}
+                    className={`flex items-center cursor-move ${draggedColumn === colKey ? 'opacity-50' : ''}`}
+                  >
                     <button
                       onClick={() => handleSort(colKey)}
                       className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
@@ -725,42 +866,13 @@ export default function App() {
                         <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
                       )}
                     </button>
-                    {visibleColumns.length > 1 && (
-                      <button
-                        onClick={() => removeColumn(colKey)}
-                        className="text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity text-xs"
-                        title="Remove column"
-                      >
-                        ×
-                      </button>
-                    )}
                   </div>
                 );
               })}
             </div>
+            {/* Invisible spacer matching delete button width */}
             <div className="flex items-center gap-2">
-              {/* Add column dropdown */}
-              {allColumns.filter(c => !visibleColumns.includes(c.key) && c.key !== 'id').length > 0 && (
-                <select
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      addColumn(e.target.value as keyof Item);
-                      e.target.value = '';
-                    }
-                  }}
-                  className="text-xs p-1 border rounded bg-white text-gray-600"
-                  defaultValue=""
-                >
-                  <option value="" disabled>+ Column</option>
-                  {allColumns
-                    .filter(c => !visibleColumns.includes(c.key) && c.key !== 'id')
-                    .map(c => (
-                      <option key={c.key} value={c.key}>{c.label}</option>
-                    ))
-                  }
-                </select>
-              )}
-              <div className="w-20"></div> {/* Spacer for action buttons */}
+              <span className="px-3 py-1 text-sm invisible">Delete</span>
             </div>
           </div>
 
