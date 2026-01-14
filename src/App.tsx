@@ -78,9 +78,11 @@ export default function App() {
     return defaultColumns;
   });
   const [draggedColumn, setDraggedColumn] = useState<keyof Item | null>(null);
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
 
-  // Refs for keyboard navigation
+  // Refs for keyboard navigation and layout
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const itemListRef = useRef<ItemListHandle>(null);
   const addItemNameRef = useRef<HTMLInputElement>(null);
 
@@ -186,6 +188,20 @@ export default function App() {
   // Reset selection when filtered items change
   useEffect(() => {
     setSelectedIndex(0);
+  }, [filteredItems.length]);
+
+  // Measure scrollbar width for header alignment
+  useEffect(() => {
+    const measureScrollbar = () => {
+      if (scrollContainerRef.current) {
+        const width = scrollContainerRef.current.offsetWidth - scrollContainerRef.current.clientWidth;
+        setScrollbarWidth(width);
+      }
+    };
+    measureScrollbar();
+    // Re-measure when items change (scrollbar may appear/disappear)
+    window.addEventListener('resize', measureScrollbar);
+    return () => window.removeEventListener('resize', measureScrollbar);
   }, [filteredItems.length]);
 
   // Persist column config to localStorage
@@ -940,59 +956,62 @@ export default function App() {
             )}
           </div>
 
-          {/* Scrollable Item List (includes sticky header) */}
-          <div className="flex-1 overflow-y-auto min-h-0">
-            {/* Column Headers - sticky inside scroll container */}
-            <div className="p-2 bg-gray-100 border-b flex justify-between items-center sticky top-0 z-10">
-              <div
-                className="grid gap-4 flex-1 min-w-0"
-                style={{
-                  gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
-                }}
-              >
-                {/* Name header (always first, wider, not draggable) */}
-                <div className="flex items-center">
-                  <button
-                    onClick={() => handleSort('name')}
-                    className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+          {/* Column Headers - outside scroll container with scrollbar offset */}
+          <div
+            className="p-2 bg-gray-100 border-b flex justify-between items-center"
+            style={{ paddingRight: scrollbarWidth > 0 ? `calc(0.5rem + ${scrollbarWidth}px)` : undefined }}
+          >
+            <div
+              className="grid gap-4 flex-1 min-w-0"
+              style={{
+                gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
+              }}
+            >
+              {/* Name header (always first, wider, not draggable) */}
+              <div className="flex items-center">
+                <button
+                  onClick={() => handleSort('name')}
+                  className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+                >
+                  Name
+                  {sortField === 'name' && (
+                    <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                  )}
+                </button>
+              </div>
+              {/* Other column headers */}
+              {visibleColumns.map(colKey => {
+                const col = allColumns.find(c => c.key === colKey);
+                return (
+                  <div
+                    key={colKey}
+                    draggable
+                    onDragStart={() => handleDragStart(colKey)}
+                    onDragOver={(e) => handleDragOver(e, colKey)}
+                    onDragEnd={handleDragEnd}
+                    className={`flex items-center cursor-move ${draggedColumn === colKey ? 'opacity-50' : ''}`}
                   >
-                    Name
-                    {sortField === 'name' && (
-                      <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                    )}
-                  </button>
-                </div>
-                {/* Other column headers */}
-                {visibleColumns.map(colKey => {
-                  const col = allColumns.find(c => c.key === colKey);
-                  return (
-                    <div
-                      key={colKey}
-                      draggable
-                      onDragStart={() => handleDragStart(colKey)}
-                      onDragOver={(e) => handleDragOver(e, colKey)}
-                      onDragEnd={handleDragEnd}
-                      className={`flex items-center cursor-move ${draggedColumn === colKey ? 'opacity-50' : ''}`}
+                    <button
+                      onClick={() => handleSort(colKey)}
+                      className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
                     >
-                      <button
-                        onClick={() => handleSort(colKey)}
-                        className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
-                      >
-                        {col?.label || colKey}
-                        {sortField === colKey && (
-                          <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-              {/* Invisible spacer matching delete button width */}
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 text-sm invisible">Delete</span>
-              </div>
+                      {col?.label || colKey}
+                      {sortField === colKey && (
+                        <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
+            {/* Invisible spacer matching delete button width */}
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 text-sm invisible">Delete</span>
+            </div>
+          </div>
 
+          {/* Scrollable Item List */}
+          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0">
             {/* Item List */}
             <div className="divide-y divide-gray-100">
               <ItemList
