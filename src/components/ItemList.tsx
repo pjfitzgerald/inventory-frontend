@@ -1,12 +1,14 @@
-import React, { useState, useEffect, useImperativeHandle, forwardRef } from 'react';
+import React, { useState, useEffect, useImperativeHandle, forwardRef, useRef } from 'react';
 import { Item } from '../services/api';
 
 interface ItemListProps {
   items: Item[];
   selectedIndex: number;
+  selectedIds: Set<number>;
   isAddingItem?: boolean;
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
+  onToggleSelect: (id: number, index: number, ctrlKey: boolean) => void;
 }
 
 export interface ItemListHandle {
@@ -18,10 +20,12 @@ export interface ItemListHandle {
 }
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, isAddingItem = false, onDelete, onUpdate }, ref) => {
+  ({ items, selectedIndex, selectedIds, isAddingItem = false, onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
+  const [tagInput, setTagInput] = useState('');
+  const editNameRef = useRef<HTMLInputElement>(null);
 
   // Expose methods to parent via ref
   useImperativeHandle(ref, () => ({
@@ -40,12 +44,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
     },
     toggleEdit: () => {
       const item = items[selectedIndex];
-      if (item && expandedId === item.id) {
+      if (item) {
         if (editingId === item.id) {
+          // Currently editing - cancel edit
           setEditingId(null);
         } else {
+          // Start editing - expand if needed and enter edit mode
+          setExpandedId(item.id);
           setEditingId(item.id);
           setEditedItem({ ...item });
+          // Focus name field after render
+          setTimeout(() => editNameRef.current?.focus(), 0);
         }
       }
     },
@@ -109,7 +118,29 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
     if (editedItem) {
       onUpdate(editedItem);
       setEditingId(null);
+      setTagInput('');
     }
+  };
+
+  const addTag = () => {
+    if (!tagInput.trim() || !editedItem) return;
+    const currentTags = editedItem.tags || [];
+    if (!currentTags.includes(tagInput.trim())) {
+      const newTags = [...currentTags, tagInput.trim()];
+      const updatedItem = { ...editedItem, tags: newTags };
+      setEditedItem(updatedItem);
+      onUpdate(updatedItem); // Auto-save immediately
+    }
+    setTagInput('');
+  };
+
+  const removeTag = (tagToRemove: string) => {
+    if (!editedItem) return;
+    const currentTags = editedItem.tags || [];
+    const newTags = currentTags.filter(t => t !== tagToRemove);
+    const updatedItem = { ...editedItem, tags: newTags };
+    setEditedItem(updatedItem);
+    onUpdate(updatedItem); // Auto-save immediately
   };
 
   return (
@@ -118,13 +149,21 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
         <div key={item.id} id={`item-${item.id}`} className="divide-y divide-gray-100">
           <div
             className={`p-2 flex justify-between items-center cursor-pointer transition-colors ${
-              index === selectedIndex
-                ? isAddingItem
-                  ? 'bg-gray-50 border-l-4 border-gray-300'
-                  : 'bg-blue-50 border-l-4 border-blue-500'
-                : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
+              selectedIds.has(item.id)
+                ? 'bg-green-50 border-l-4 border-green-500'
+                : index === selectedIndex
+                  ? isAddingItem
+                    ? 'bg-gray-50 border-l-4 border-gray-300'
+                    : 'bg-blue-50 border-l-4 border-blue-500'
+                  : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
             }`}
-            onClick={() => handleExpand(item)}
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey) {
+                onToggleSelect(item.id, index, true);
+              } else {
+                handleExpand(item);
+              }
+            }}
           >
             <div className="grid grid-cols-3 gap-4 flex-1 min-w-0">
               <span className="font-medium truncate">{item.name}</span>
@@ -158,6 +197,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               {editingId === item.id && editedItem ? (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <input
+                    ref={editNameRef}
                     name="name"
                     value={editedItem.name}
                     onChange={handleChange}
@@ -227,6 +267,51 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     placeholder="Notes"
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
+                  {/* Tags with chip UI */}
+                  <div>
+                    <label className="block text-sm text-gray-600 mb-1">Tags</label>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addTag();
+                          }
+                        }}
+                        placeholder="Add tag..."
+                        className="flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={addTag}
+                        className="px-3 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {(editedItem.tags || []).length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {(editedItem.tags || []).map(tag => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                          >
+                            {tag}
+                            <button
+                              type="button"
+                              onClick={() => removeTag(tag)}
+                              className="text-blue-600 hover:text-blue-800 font-bold"
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
                     Save Changes
                   </button>
@@ -242,23 +327,40 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     "Intended Location": item.intended_location,
                     Status: item.status,
                     Notes: item.notes
-                  }).filter(([_, value]) => value !== undefined && value !== null && String(value).trim() !== '').length === 0 ? (
+                  }).filter(([_, value]) => value !== undefined && value !== null && String(value).trim() !== '').length === 0 && (!item.tags || item.tags.length === 0) ? (
                     <p className="text-gray-500 italic">No additional details available for this item.</p>
                   ) : (
-                    Object.entries({
-                      Quantity: item.quantity,
-                      Weight: item.weight,
-                      Location: item.current_location,
-                      Category: item.category,
-                      Owner: item.owner,
-                      "Intended Location": item.intended_location,
-                      Status: item.status,
-                      Notes: item.notes
-                    }).map(([label, value]) =>
-                      value !== undefined && value !== null && String(value).trim() !== '' ? (
-                        <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
-                      ) : null
-                    )
+                    <>
+                      {Object.entries({
+                        Quantity: item.quantity,
+                        Weight: item.weight,
+                        Location: item.current_location,
+                        Category: item.category,
+                        Owner: item.owner,
+                        "Intended Location": item.intended_location,
+                        Status: item.status,
+                        Notes: item.notes
+                      }).map(([label, value]) =>
+                        value !== undefined && value !== null && String(value).trim() !== '' ? (
+                          <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
+                        ) : null
+                      )}
+                      {item.tags && item.tags.length > 0 && (
+                        <div>
+                          <span className="font-semibold">Tags:</span>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {item.tags.map(tag => (
+                              <span
+                                key={tag}
+                                className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-sm"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}

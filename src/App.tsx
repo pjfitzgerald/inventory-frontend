@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { ItemList, ItemListHandle } from './components/ItemList';
+import { BulkEditModal } from './components/BulkEditModal';
 import { api, Item } from './services/api';
 
 export default function App() {
@@ -29,6 +30,8 @@ export default function App() {
   });
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [showBulkEdit, setShowBulkEdit] = useState(false);
 
   // Refs for keyboard navigation
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -97,6 +100,12 @@ export default function App() {
         return;
       }
 
+      // If items are selected, clear selection
+      if (selectedIds.size > 0) {
+        setSelectedIds(new Set());
+        return;
+      }
+
       // If adding item (but not in input), close the form
       if (isAddingItem) {
         setIsAddingItem(false);
@@ -123,16 +132,33 @@ export default function App() {
     // Don't process other shortcuts when in input/edit mode
     if (isInInput || isInEditMode) return;
 
-    // Navigation: j/k or Arrow Up/Down
-    if (e.key === 'j' || e.key === 'ArrowDown') {
+    // Navigation: j/k or Arrow Up/Down (with Shift for multi-select)
+    const key = e.key.toLowerCase();
+    if (key === 'j' || e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex(prev => Math.min(prev + 1, filteredItems.length - 1));
+      const newIndex = Math.min(selectedIndex + 1, filteredItems.length - 1);
+      if (e.shiftKey && filteredItems[selectedIndex]) {
+        // Add current item to selection, then move
+        setSelectedIds(prev => new Set([...prev, filteredItems[selectedIndex].id]));
+      } else if (!e.shiftKey) {
+        // Clear selection when navigating without shift
+        setSelectedIds(new Set());
+      }
+      setSelectedIndex(newIndex);
       return;
     }
 
-    if (e.key === 'k' || e.key === 'ArrowUp') {
+    if (key === 'k' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex(prev => Math.max(prev - 1, 0));
+      const newIndex = Math.max(selectedIndex - 1, 0);
+      if (e.shiftKey && filteredItems[selectedIndex]) {
+        // Add current item to selection, then move
+        setSelectedIds(prev => new Set([...prev, filteredItems[selectedIndex].id]));
+      } else if (!e.shiftKey) {
+        // Clear selection when navigating without shift
+        setSelectedIds(new Set());
+      }
+      setSelectedIndex(newIndex);
       return;
     }
 
@@ -143,10 +169,20 @@ export default function App() {
       return;
     }
 
-    // e: Edit selected item
+    // e: Edit selected item(s) - bulk edit if multiple selected
     if (e.key === 'e') {
       e.preventDefault();
-      itemListRef.current?.toggleEdit();
+      const currentItem = filteredItems[selectedIndex];
+      if (selectedIds.size > 0) {
+        // Bulk edit mode - include current item if not already selected
+        if (currentItem && !selectedIds.has(currentItem.id)) {
+          setSelectedIds(prev => new Set([...prev, currentItem.id]));
+        }
+        setShowBulkEdit(true);
+      } else {
+        // Single item edit
+        itemListRef.current?.toggleEdit();
+      }
       return;
     }
 
@@ -200,7 +236,7 @@ export default function App() {
       searchInputRef.current?.focus();
       return;
     }
-  }, [filteredItems.length, searchQuery, isAddingItem, newItem]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -243,7 +279,7 @@ export default function App() {
   const handleUpdateItem = async (updatedItem: Item) => {
     try {
       const updated = await api.updateItem(updatedItem.id, updatedItem);
-      setItems(items.map(item => item.id === updated.id ? updated : item));
+      setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
     } catch (error) {
       console.error('Error updating item:', error);
     }
@@ -273,6 +309,67 @@ export default function App() {
 
   const handleAddChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setNewItem({ ...newItem, [e.target.name]: e.target.value });
+  };
+
+  const handleToggleSelect = (id: number, index: number, ctrlKey: boolean) => {
+    // Always set the clicked item as the current item
+    setSelectedIndex(index);
+
+    if (ctrlKey) {
+      setSelectedIds(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(id)) {
+          newSet.delete(id);
+        } else {
+          newSet.add(id);
+        }
+        return newSet;
+      });
+    }
+  };
+
+  const handleBulkEdit = async (changes: Partial<Record<keyof Item, { operation: string; value: string | number | string[] }>>) => {
+    const selectedItems = items.filter(item => selectedIds.has(item.id));
+
+    for (const item of selectedItems) {
+      const updatedItem = { ...item };
+
+      for (const [field, config] of Object.entries(changes)) {
+        const key = field as keyof Item;
+
+        switch (config.operation) {
+          case 'set':
+            (updatedItem as Record<string, unknown>)[key] = config.value;
+            break;
+          case 'add':
+            if (key === 'tags') {
+              const currentTags = (updatedItem.tags || []) as string[];
+              const newTags = config.value as string[];
+              (updatedItem as Record<string, unknown>)[key] = [...new Set([...currentTags, ...newTags])];
+            }
+            break;
+          case 'remove':
+            if (key === 'tags') {
+              const currentTags = (updatedItem.tags || []) as string[];
+              const tagsToRemove = config.value as string[];
+              (updatedItem as Record<string, unknown>)[key] = currentTags.filter(t => !tagsToRemove.includes(t));
+            }
+            break;
+          case 'clear':
+            if (key === 'tags') {
+              (updatedItem as Record<string, unknown>)[key] = [];
+            } else {
+              (updatedItem as Record<string, unknown>)[key] = null;
+            }
+            break;
+        }
+      }
+
+      await handleUpdateItem(updatedItem);
+    }
+
+    setShowBulkEdit(false);
+    setSelectedIds(new Set());
   };
 
   if (loading) return <div className="text-center p-4">Loading...</div>;
@@ -490,12 +587,46 @@ export default function App() {
             ref={itemListRef}
             items={filteredItems}
             selectedIndex={selectedIndex}
+            selectedIds={selectedIds}
             isAddingItem={isAddingItem}
             onDelete={handleDeleteItem}
             onUpdate={handleUpdateItem}
+            onToggleSelect={handleToggleSelect}
           />
         </div>
+
+        {/* Selection indicator */}
+        {selectedIds.size > 0 && (
+          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded flex justify-between items-center">
+            <span className="text-green-700">
+              {selectedIds.size} item{selectedIds.size !== 1 ? 's' : ''} selected
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowBulkEdit(true)}
+                className="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-sm"
+              >
+                Edit Selected
+              </button>
+              <button
+                onClick={() => setSelectedIds(new Set())}
+                className="px-3 py-1 text-gray-600 hover:text-gray-800 text-sm"
+              >
+                Clear Selection
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Bulk Edit Modal */}
+      {showBulkEdit && (
+        <BulkEditModal
+          selectedCount={selectedIds.size}
+          onClose={() => setShowBulkEdit(false)}
+          onApply={handleBulkEdit}
+        />
+      )}
     </div>
   );
 
