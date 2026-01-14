@@ -401,6 +401,56 @@ export default function App() {
     setSelectedIds(new Set());
   };
 
+  const exportToCsv = () => {
+    const headers = [
+      'item',
+      'quantity',
+      'category',
+      'tags',
+      'current location',
+      'weight',
+      'owner',
+      'intended location',
+      'notes',
+      'location notes',
+      'status',
+      'created_at'
+    ];
+
+    const escapeField = (field: string | number | undefined | null): string => {
+      if (field === undefined || field === null) return '';
+      const str = String(field);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const rows = filteredItems.map(item => [
+      escapeField(item.name),
+      escapeField(item.quantity),
+      escapeField(item.category),
+      escapeField(item.tags?.join(', ')),
+      escapeField(item.current_location),
+      escapeField(item.weight),
+      escapeField(item.owner),
+      escapeField(item.intended_location),
+      escapeField(item.notes),
+      escapeField(item.location_notes),
+      escapeField(item.status),
+      escapeField(item.created_at)
+    ].join(','));
+
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `inventory-export-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (loading) return <div className="text-center p-4">Loading...</div>;
   if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
 
@@ -411,20 +461,30 @@ export default function App() {
         <div className="mb-4 flex justify-between items-center">
           <div className="font-medium">
             Total Items: {items.length}
-          </div>
-          <button
-            onClick={() => setIsFiltersVisible(!isFiltersVisible)}
-            className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
-          >
-            <span>Filters</span>
-            {/* Show number of active filters if any */}
-            {(selectedCategory || selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-              <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
-                {[selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
-                  .filter(Boolean).length}
-              </span>
+            {filteredItems.length !== items.length && (
+              <span className="text-gray-500 ml-2">({filteredItems.length} shown)</span>
             )}
-          </button>
+          </div>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={exportToCsv}
+              className="text-gray-600 hover:text-gray-800"
+            >
+              Export CSV
+            </button>
+            <button
+              onClick={() => setIsFiltersVisible(!isFiltersVisible)}
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+            >
+              <span>Filters</span>
+              {(selectedCategory || selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+                <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
+                  {[selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                    .filter(Boolean).length}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Collapsible Filters */}
