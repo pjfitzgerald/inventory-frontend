@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { ItemList, ItemListHandle } from './components/ItemList';
 import { BulkEditModal } from './components/BulkEditModal';
+import { HelpModal } from './components/HelpModal';
 import { api, Item } from './services/api';
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [sortField, setSortField] = useState<keyof Item>(() => {
     const saved = localStorage.getItem('inventory-sort-field');
     return (saved as keyof Item) || 'created_at';
@@ -57,7 +59,7 @@ export default function App() {
     { key: 'notes', label: 'Notes' },
     { key: 'updated_at', label: 'Updated' },
   ];
-  const defaultColumns: (keyof Item)[] = ['name', 'category', 'current_location', 'created_at'];
+  const defaultColumns: (keyof Item)[] = ['name', 'current_location', 'category', 'created_at'];
   const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(() => {
     const saved = localStorage.getItem('inventory-visible-columns');
     if (saved) {
@@ -179,6 +181,12 @@ export default function App() {
         return;
       }
 
+      // If bulk edit modal is open, close it first (keep selection)
+      if (showBulkEdit) {
+        setShowBulkEdit(false);
+        return;
+      }
+
       // If items are selected, clear selection
       if (selectedIds.size > 0) {
         setSelectedIds(new Set());
@@ -265,6 +273,13 @@ export default function App() {
       return;
     }
 
+    // t: Add tags to selected item
+    if (e.key === 't') {
+      e.preventDefault();
+      itemListRef.current?.focusTags();
+      return;
+    }
+
     // d or Delete: Delete selected item
     if (e.key === 'd' || e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
@@ -315,7 +330,14 @@ export default function App() {
       searchInputRef.current?.focus();
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds]);
+
+    // ?: Show help
+    if (e.key === '?') {
+      e.preventDefault();
+      setShowHelp(true);
+      return;
+    }
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, showBulkEdit]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -560,10 +582,10 @@ export default function App() {
   if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
 
   return (
-    <div className="min-h-screen bg-white text-gray-800 p-4">
-      <div className="max-w-6xl mx-auto">
+    <div className="h-screen bg-white text-gray-800 p-4 flex flex-col">
+      <div className="max-w-6xl mx-auto w-full flex flex-col flex-1 min-h-0">
         {/* Header Section */}
-        <div className="mb-4 flex justify-between items-center">
+        <div className="mb-4 flex justify-between items-center flex-shrink-0">
           <div className="font-medium">
             Total Items: {items.length}
             {filteredItems.length !== items.length && (
@@ -571,6 +593,13 @@ export default function App() {
             )}
           </div>
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => setShowHelp(true)}
+              className="text-gray-600 hover:text-gray-800"
+              title="Keyboard shortcuts (press ?)"
+            >
+              Help
+            </button>
             <button
               onClick={exportToCsv}
               className="text-gray-600 hover:text-gray-800"
@@ -603,7 +632,7 @@ export default function App() {
 
         {/* Collapsible Filters */}
         {isFiltersVisible && (
-          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50">
+          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-gray-600 mb-1">Category</label>
@@ -666,7 +695,7 @@ export default function App() {
 
         {/* Collapsible Columns Config */}
         {isColumnsVisible && (
-          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50">
+          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
             <div>
               <label className="block text-sm text-gray-600 mb-2">Visible Columns (drag to reorder)</label>
               <div className="flex flex-wrap gap-2">
@@ -729,15 +758,15 @@ export default function App() {
         )}
 
         {/* Search Bar */}
-        <div className="mb-4">
+        <div className="mb-4 flex-shrink-0">
           <SearchBar ref={searchInputRef} value={searchQuery} onChange={setSearchQuery} />
         </div>
 
         {/* Item List */}
-        <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200">
+        <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200 flex-1 flex flex-col min-h-0">
           {/* Add New Item Section */}
-          <div>
-            <div 
+          <div className="flex-shrink-0">
+            <div
               className="p-4 bg-white hover:bg-gray-50 flex items-center cursor-pointer"
               onClick={() => setIsAddingItem(!isAddingItem)}
             >
@@ -841,7 +870,7 @@ export default function App() {
           </div>
 
           {/* Column Headers */}
-          <div className="p-2 bg-gray-100 border-b flex justify-between items-center">
+          <div className="p-2 bg-gray-100 border-b flex justify-between items-center flex-shrink-0">
             <div
               className="grid gap-4 flex-1 min-w-0"
               style={{ gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(0, 1fr))` }}
@@ -876,22 +905,25 @@ export default function App() {
             </div>
           </div>
 
-          <ItemList
-            ref={itemListRef}
-            items={filteredItems}
-            selectedIndex={selectedIndex}
-            selectedIds={selectedIds}
-            visibleColumns={visibleColumns}
-            isAddingItem={isAddingItem}
-            onDelete={handleDeleteItem}
-            onUpdate={handleUpdateItem}
-            onToggleSelect={handleToggleSelect}
-          />
+          {/* Scrollable Item List */}
+          <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-gray-100">
+            <ItemList
+              ref={itemListRef}
+              items={filteredItems}
+              selectedIndex={selectedIndex}
+              selectedIds={selectedIds}
+              visibleColumns={visibleColumns}
+              isAddingItem={isAddingItem}
+              onDelete={handleDeleteItem}
+              onUpdate={handleUpdateItem}
+              onToggleSelect={handleToggleSelect}
+            />
+          </div>
         </div>
 
         {/* Selection indicator */}
         {selectedIds.size > 0 && (
-          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded flex justify-between items-center">
+          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded flex justify-between items-center flex-shrink-0">
             <span className="text-green-700">
               {selectedIds.size} item{selectedIds.size !== 1 ? 's' : ''} selected
             </span>
@@ -920,6 +952,11 @@ export default function App() {
           onClose={() => setShowBulkEdit(false)}
           onApply={handleBulkEdit}
         />
+      )}
+
+      {/* Help Modal */}
+      {showHelp && (
+        <HelpModal onClose={() => setShowHelp(false)} />
       )}
     </div>
   );

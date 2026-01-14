@@ -15,6 +15,7 @@ interface ItemListProps {
 export interface ItemListHandle {
   toggleExpand: () => void;
   toggleEdit: () => void;
+  focusTags: () => void;
   deleteSelected: () => void;
   isEditing: () => boolean;
   closeAll: () => void;
@@ -41,6 +42,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
   const [editedItem, setEditedItem] = useState<Item | null>(null);
   const [tagInput, setTagInput] = useState('');
   const editNameRef = useRef<HTMLInputElement>(null);
+  const tagInputRef = useRef<HTMLInputElement>(null);
 
   // Expose methods to parent via ref
   useImperativeHandle(ref, () => ({
@@ -71,6 +73,16 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
           // Focus name field after render
           setTimeout(() => editNameRef.current?.focus(), 0);
         }
+      }
+    },
+    focusTags: () => {
+      const item = items[selectedIndex];
+      if (item) {
+        // Open edit mode and focus tags input
+        setExpandedId(item.id);
+        setEditingId(item.id);
+        setEditedItem({ ...item });
+        setTimeout(() => tagInputRef.current?.focus(), 0);
       }
     },
     deleteSelected: () => {
@@ -295,6 +307,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     <label className="block text-sm text-gray-600 mb-1">Tags</label>
                     <div className="flex gap-2 mb-2">
                       <input
+                        ref={tagInputRef}
                         type="text"
                         value={tagInput}
                         onChange={(e) => setTagInput(e.target.value)}
