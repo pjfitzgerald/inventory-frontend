@@ -29,7 +29,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
   const features = [
     {
       title: 'Search',
-      description: 'Search across name, location, category, tags, and notes. Use field-specific search with "field:value" syntax (e.g., "name:pouch", "tag:electronics", "location:kitchen", "cat:tools").'
+      description: 'Search across name, location, tags, and notes. Use field-specific search with "field:value" syntax (e.g., "name:pouch", "tag:electronics", "location:kitchen").'
     },
     {
       title: 'Bulk Editing',

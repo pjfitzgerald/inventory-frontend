@@ -175,13 +175,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       {items.map((item, index) => (
         <div key={item.id} id={`item-${item.id}`} className="divide-y divide-gray-100">
           <div
-            className={`p-3 cursor-pointer transition-colors ${
-              selectedIds.has(item.id)
-                ? 'bg-green-50 border-l-4 border-green-500'
-                : index === selectedIndex
-                  ? isAddingItem
-                    ? 'bg-gray-50 border-l-4 border-gray-300'
-                    : 'bg-blue-50 border-l-4 border-blue-500'
+            className={`p-2 flex justify-between items-center cursor-pointer transition-colors ${
+              index === selectedIndex
+                ? isAddingItem
+                  ? 'bg-gray-50 border-l-4 border-gray-300'
+                  : 'bg-blue-50 border-l-4 border-blue-500'
+                : selectedIds.has(item.id)
+                  ? 'bg-green-50 border-l-4 border-green-500'
                   : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
             }`}
             onClick={(e) => {
@@ -189,45 +189,52 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               onToggleSelect(item.id, index, e.ctrlKey || e.metaKey);
             }}
           >
-            {/* Top row: Name (always visible, full width) */}
-            <div className="flex justify-between items-start mb-1">
-              <span className="font-medium text-gray-900">{item.name}</span>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                {expandedId === item.id && (
-                  <button
-                    onClick={(e) => handleEdit(item, e)}
-                    className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
-                  >
-                    {editingId === item.id ? 'Cancel' : 'Edit'}
-                  </button>
-                )}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(item.id);
-                  }}
-                  className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-            {/* Bottom row: Other columns (excluding name) */}
-            {visibleColumns.filter(col => col !== 'name').length > 0 && (
-              <div
-                className="grid gap-4 min-w-0"
-                style={{ gridTemplateColumns: `repeat(${visibleColumns.filter(col => col !== 'name').length}, minmax(0, 1fr))` }}
+            <div
+              className="grid gap-4 flex-1 min-w-0"
+              style={{
+                gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
+              }}
+            >
+              {/* Name column (always first, wider) */}
+              <span
+                className="truncate font-medium"
+                title={item.name}
               >
-                {visibleColumns.filter(col => col !== 'name').map((col) => (
+                {item.name}
+              </span>
+              {/* Other columns */}
+              {visibleColumns.map((col) => {
+                const value = formatCellValue(item, col);
+                return (
                   <span
                     key={col}
                     className="truncate text-gray-500 text-sm"
+                    title={value !== '—' ? value : undefined}
                   >
-                    {formatCellValue(item, col)}
+                    {value}
                   </span>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {expandedId === item.id && (
+                <button
+                  onClick={(e) => handleEdit(item, e)}
+                  className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                >
+                  {editingId === item.id ? 'Cancel' : 'Edit'}
+                </button>
+              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(item.id);
+                }}
+                className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
+              >
+                Delete
+              </button>
+            </div>
           </div>
 
           {/* Expanded Details Section */}
@@ -258,13 +265,6 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       value={editedItem.weight || ''}
                       onChange={handleChange}
                       placeholder="Weight"
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                    <input
-                      name="category"
-                      value={editedItem.category || ''}
-                      onChange={handleChange}
-                      placeholder="Category"
                       className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                     <input
@@ -363,7 +363,6 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   {Object.entries({
                     Quantity: item.quantity,
                     Weight: item.weight,
-                    Category: item.category,
                     Location: item.current_location,
                     "Intended Location": item.intended_location,
                     "Location Notes": item.location_notes,
@@ -394,7 +393,10 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     <p className="text-xs text-gray-400">
                       Added: {new Date(item.created_at).toLocaleDateString()}
                       {item.updated_at && item.updated_at !== item.created_at && (
-                        <span> · Updated: {new Date(item.updated_at).toLocaleDateString()}</span>
+                        <span> · Updated: {new Date(item.updated_at).toLocaleString(undefined, {
+                          dateStyle: 'short',
+                          timeStyle: 'short'
+                        })}</span>
                       )}
                     </p>
                   )}

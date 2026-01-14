@@ -3,12 +3,12 @@ import { SearchBar } from './components/SearchBar';
 import { ItemList, ItemListHandle } from './components/ItemList';
 import { BulkEditModal } from './components/BulkEditModal';
 import { HelpModal } from './components/HelpModal';
+import { ConfirmModal } from './components/ConfirmModal';
 import { api, Item } from './services/api';
 
 export default function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
   const [selectedOwner, setSelectedOwner] = useState('');
@@ -22,7 +22,6 @@ export default function App() {
     name: '',
     quantity: '',
     weight: '',
-    category: '',
     current_location: '',
     intended_location: '',
     owner: '',
@@ -35,9 +34,16 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmText: string;
+    confirmStyle: 'danger' | 'primary';
+    onConfirm: () => void;
+  } | null>(null);
   const [sortField, setSortField] = useState<keyof Item>(() => {
     const saved = localStorage.getItem('inventory-sort-field');
-    return (saved as keyof Item) || 'created_at';
+    return (saved as keyof Item) || 'updated_at';
   });
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(() => {
     const saved = localStorage.getItem('inventory-sort-direction');
@@ -47,7 +53,7 @@ export default function App() {
   // Column configuration (name is always shown separately, not as a column)
   const allColumns: { key: keyof Item; label: string }[] = [
     { key: 'current_location', label: 'Location' },
-    { key: 'category', label: 'Category' },
+    { key: 'updated_at', label: 'Updated' },
     { key: 'created_at', label: 'Added' },
     { key: 'quantity', label: 'Quantity' },
     { key: 'weight', label: 'Weight' },
@@ -56,16 +62,15 @@ export default function App() {
     { key: 'status', label: 'Status' },
     { key: 'tags', label: 'Tags' },
     { key: 'notes', label: 'Notes' },
-    { key: 'updated_at', label: 'Updated' },
   ];
-  const defaultColumns: (keyof Item)[] = ['current_location', 'category', 'created_at'];
+  const defaultColumns: (keyof Item)[] = ['current_location', 'updated_at'];
   const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(() => {
     const saved = localStorage.getItem('inventory-visible-columns');
     if (saved) {
       try {
-        // Filter out 'name' from saved columns since it's now always shown separately
+        // Filter out deprecated columns
         const parsed = JSON.parse(saved) as (keyof Item)[];
-        return parsed.filter(col => col !== 'name');
+        return parsed.filter(col => col !== 'name' && col !== 'category');
       } catch {
         return defaultColumns;
       }
@@ -80,8 +85,6 @@ export default function App() {
   const addItemNameRef = useRef<HTMLInputElement>(null);
 
   // Get unique values for filter dropdowns
-  const categories = [...new Set(items.map(item => item.category).filter(Boolean))];
-  // const tags = [...new Set(items.flatMap(item => item.tags || []))]; // TODO: Add tag filter UI
   const locations = [...new Set(items.map(item => item.current_location).filter(Boolean))];
   // const owners = [...new Set(items.map(item => item.owner).filter(Boolean))]; // TODO: Add owner filter UI
   // const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))]; // TODO: Add intended location filter UI
@@ -94,7 +97,6 @@ export default function App() {
   useEffect(() => {
     let filtered = items;
 
-    if (selectedCategory) filtered = filtered.filter(item => item.category === selectedCategory);
     if (selectedTag) filtered = filtered.filter(item => item.tags?.includes(selectedTag));
     if (selectedLocation) filtered = filtered.filter(item => item.current_location === selectedLocation);
     if (selectedOwner) filtered = filtered.filter(item => item.owner === selectedOwner);
@@ -117,9 +119,6 @@ export default function App() {
             case 'location':
             case 'loc':
               return item.current_location?.toLowerCase().includes(query);
-            case 'category':
-            case 'cat':
-              return item.category?.toLowerCase().includes(query);
             case 'tag':
             case 'tags':
               return item.tags?.some(t => t.toLowerCase().includes(query));
@@ -137,7 +136,6 @@ export default function App() {
               // If field not recognized, search all fields
               return item.name.toLowerCase().includes(query) ||
                 item.current_location?.toLowerCase().includes(query) ||
-                item.category?.toLowerCase().includes(query) ||
                 item.tags?.some(t => t.toLowerCase().includes(query)) ||
                 item.notes?.toLowerCase().includes(query);
           }
@@ -148,7 +146,6 @@ export default function App() {
         filtered = filtered.filter(item =>
           item.name.toLowerCase().includes(query) ||
           item.current_location?.toLowerCase().includes(query) ||
-          item.category?.toLowerCase().includes(query) ||
           item.tags?.some(t => t.toLowerCase().includes(query)) ||
           item.notes?.toLowerCase().includes(query)
         );
@@ -184,7 +181,7 @@ export default function App() {
     });
 
     setFilteredItems(filtered);
-  }, [searchQuery, items, selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus, sortField, sortDirection]);
+  }, [searchQuery, items, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus, sortField, sortDirection]);
 
   // Reset selection when filtered items change
   useEffect(() => {
@@ -241,6 +238,12 @@ export default function App() {
         return;
       }
 
+      // If confirm modal is open, close it
+      if (confirmModal) {
+        setConfirmModal(null);
+        return;
+      }
+
       // If bulk edit modal is open, close it first (keep selection)
       if (showBulkEdit) {
         setShowBulkEdit(false);
@@ -281,7 +284,7 @@ export default function App() {
 
     // Navigation: j/k or Arrow Up/Down (with Shift for multi-select)
     const key = e.key.toLowerCase();
-    if (key === 'j' || e.key === 'ArrowDown') {
+    if (key === 'j' ||e.key === 'ArrowDown') {
       e.preventDefault();
       const newIndex = Math.min(selectedIndex + 1, filteredItems.length - 1);
       if (e.shiftKey) {
@@ -357,9 +360,16 @@ export default function App() {
     // d or Delete: Delete selected item
     if (e.key === 'd' || e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      if (window.confirm('Delete this item?')) {
-        itemListRef.current?.deleteSelected();
-      }
+      setConfirmModal({
+        title: 'Delete Item',
+        message: 'Are you sure you want to delete this item? This action cannot be undone.',
+        confirmText: 'Delete',
+        confirmStyle: 'danger',
+        onConfirm: () => {
+          itemListRef.current?.deleteSelected();
+          setConfirmModal(null);
+        }
+      });
       return;
     }
 
@@ -378,15 +388,22 @@ export default function App() {
     // c: Clear add item form (with confirmation if has data)
     if (e.key === 'c') {
       e.preventDefault();
-      const hasData = newItem.name || newItem.category || newItem.current_location ||
+      const hasData = newItem.name || newItem.current_location ||
                       newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
       if (hasData) {
-        if (window.confirm('Clear all fields and abandon this item?')) {
-          setNewItem({
-            name: '', quantity: '', weight: '', category: '',
-            current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
-          });
-        }
+        setConfirmModal({
+          title: 'Clear Form',
+          message: 'Are you sure you want to clear all fields and abandon this item?',
+          confirmText: 'Clear',
+          confirmStyle: 'danger',
+          onConfirm: () => {
+            setNewItem({
+              name: '', quantity: '', weight: '',
+              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
+            });
+            setConfirmModal(null);
+          }
+        });
       }
       return;
     }
@@ -411,7 +428,7 @@ export default function App() {
       setShowHelp(true);
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, showBulkEdit]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, showBulkEdit, confirmModal]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -473,7 +490,6 @@ export default function App() {
       name: '',
       quantity: '',
       weight: '',
-      category: '',
       current_location: '',
       intended_location: '',
       owner: '',
@@ -554,7 +570,7 @@ export default function App() {
 
   const resetColumns = () => {
     setVisibleColumns(defaultColumns);
-    setSortField('created_at');
+    setSortField('updated_at');
     setSortDirection('desc');
   };
 
@@ -691,9 +707,9 @@ export default function App() {
               className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
             >
               <span>Filters</span>
-              {(selectedCategory || selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+              {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
                 <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
-                  {[selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                  {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                     .filter(Boolean).length}
                 </span>
               )}
@@ -704,20 +720,7 @@ export default function App() {
         {/* Collapsible Filters */}
         {isFiltersVisible && (
           <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm text-gray-600 mb-1">Category</label>
-                <select 
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
-                >
-                  <option value="">All Categories</option>
-                  {categories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </div>
+            <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-gray-600 mb-1">Location</label>
                 <select 
@@ -749,7 +752,6 @@ export default function App() {
             <div className="flex justify-end">
               <button
                 onClick={() => {
-                  setSelectedCategory('');
                   setSelectedTag('');
                   setSelectedLocation('');
                   setSelectedOwner('');
@@ -880,13 +882,6 @@ export default function App() {
                       className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                     <input
-                      name="category"
-                      value={newItem.category}
-                      onChange={handleAddChange}
-                      placeholder="Category"
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                    <input
                       name="current_location"
                       value={newItem.current_location}
                       onChange={handleAddChange}
@@ -945,14 +940,30 @@ export default function App() {
             )}
           </div>
 
-          {/* Column Headers (excluding name which is shown separately) */}
-          {visibleColumns.filter(col => col !== 'name').length > 0 && (
-            <div className="p-2 bg-gray-100 border-b flex justify-between items-center flex-shrink-0">
+          {/* Scrollable Item List (includes sticky header) */}
+          <div className="flex-1 overflow-y-auto min-h-0">
+            {/* Column Headers - sticky inside scroll container */}
+            <div className="p-2 bg-gray-100 border-b flex justify-between items-center sticky top-0 z-10">
               <div
                 className="grid gap-4 flex-1 min-w-0"
-                style={{ gridTemplateColumns: `repeat(${visibleColumns.filter(col => col !== 'name').length}, minmax(0, 1fr))` }}
+                style={{
+                  gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
+                }}
               >
-                {visibleColumns.filter(colKey => colKey !== 'name').map(colKey => {
+                {/* Name header (always first, wider, not draggable) */}
+                <div className="flex items-center">
+                  <button
+                    onClick={() => handleSort('name')}
+                    className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+                  >
+                    Name
+                    {sortField === 'name' && (
+                      <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                    )}
+                  </button>
+                </div>
+                {/* Other column headers */}
+                {visibleColumns.map(colKey => {
                   const col = allColumns.find(c => c.key === colKey);
                   return (
                     <div
@@ -981,11 +992,10 @@ export default function App() {
                 <span className="px-3 py-1 text-sm invisible">Delete</span>
               </div>
             </div>
-          )}
 
-          {/* Scrollable Item List */}
-          <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-gray-100">
-            <ItemList
+            {/* Item List */}
+            <div className="divide-y divide-gray-100">
+              <ItemList
               ref={itemListRef}
               items={filteredItems}
               selectedIndex={selectedIndex}
@@ -996,6 +1006,7 @@ export default function App() {
               onUpdate={handleUpdateItem}
               onToggleSelect={handleToggleSelect}
             />
+            </div>
           </div>
         </div>
 
@@ -1035,6 +1046,18 @@ export default function App() {
       {/* Help Modal */}
       {showHelp && (
         <HelpModal onClose={() => setShowHelp(false)} />
+      )}
+
+      {/* Confirm Modal */}
+      {confirmModal && (
+        <ConfirmModal
+          title={confirmModal.title}
+          message={confirmModal.message}
+          confirmText={confirmModal.confirmText}
+          confirmStyle={confirmModal.confirmStyle}
+          onConfirm={confirmModal.onConfirm}
+          onCancel={() => setConfirmModal(null)}
+        />
       )}
     </div>
   );
