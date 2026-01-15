@@ -245,70 +245,88 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
             <div className="p-4 bg-gray-50">
               {editingId === item.id && editedItem ? (
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  <input
-                    ref={editNameRef}
-                    name="name"
-                    value={editedItem.name}
-                    onChange={handleChange}
-                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm text-gray-600 mb-1">Name</label>
                     <input
-                      name="quantity"
-                      type="number"
-                      value={editedItem.quantity || ''}
+                      ref={editNameRef}
+                      name="name"
+                      value={editedItem.name}
                       onChange={handleChange}
-                      placeholder="Quantity"
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                    <input
-                      name="weight"
-                      type="number"
-                      step="0.01"
-                      value={editedItem.weight || ''}
-                      onChange={handleChange}
-                      placeholder="Weight"
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                    <input
-                      name="current_location"
-                      value={editedItem.current_location || ''}
-                      onChange={handleChange}
-                      placeholder="Current Location"
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                    <input
-                      name="intended_location"
-                      value={editedItem.intended_location || ''}
-                      onChange={handleChange}
-                      placeholder="Intended Location"
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                    <input
-                      name="owner"
-                      value={editedItem.owner || ''}
-                      onChange={handleChange}
-                      placeholder="Owner"
                       className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                   </div>
-                  <select
-                    name="status"
-                    value={editedItem.status || 'Keep'}
-                    onChange={handleChange}
-                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="Keep">Keep</option>
-                    <option value="Sell">Sell</option>
-                    <option value="Discard">Discard</option>
-                  </select>
-                  <input
-                    name="notes"
-                    value={editedItem.notes || ''}
-                    onChange={handleChange}
-                    placeholder="Notes"
-                    className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Quantity</label>
+                      <input
+                        name="quantity"
+                        type="number"
+                        value={editedItem.quantity || ''}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Weight</label>
+                      <input
+                        name="weight"
+                        type="number"
+                        step="0.01"
+                        value={editedItem.weight || ''}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Current Location</label>
+                      <input
+                        name="current_location"
+                        value={editedItem.current_location || ''}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Intended Location</label>
+                      <input
+                        name="intended_location"
+                        value={editedItem.intended_location || ''}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Owner</label>
+                      <input
+                        name="owner"
+                        value={editedItem.owner || ''}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Status</label>
+                      <select
+                        name="status"
+                        value={editedItem.status || 'Keep'}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      >
+                        <option value="Keep">Keep</option>
+                        <option value="Sell">Sell</option>
+                        <option value="Discard">Discard</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm text-gray-600 mb-1">Notes</label>
+                    <input
+                      name="notes"
+                      value={editedItem.notes || ''}
+                      onChange={handleChange}
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                  </div>
                   {/* Tags with chip UI */}
                   <div>
                     <label className="block text-sm text-gray-600 mb-1">Tags</label>
