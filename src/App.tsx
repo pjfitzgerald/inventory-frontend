@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SearchBar } from './components/SearchBar';
 import { ItemList, ItemListHandle } from './components/ItemList';
 import { BulkEditModal } from './components/BulkEditModal';
 import { HelpModal } from './components/HelpModal';
 import { ConfirmModal } from './components/ConfirmModal';
-import { api, Item } from './services/api';
+import { CustomFieldsModal } from './components/CustomFieldsModal';
+import { api, Item, CustomFieldDefinition } from './services/api';
 
 export default function App() {
   const [items, setItems] = useState<Item[]>([]);
@@ -34,6 +35,18 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showCustomFields, setShowCustomFields] = useState(false);
+  const [customFields, setCustomFields] = useState<CustomFieldDefinition[]>(() => {
+    const saved = localStorage.getItem('inventory-custom-fields');
+    if (saved) {
+      try {
+        return JSON.parse(saved) as CustomFieldDefinition[];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
   const [confirmModal, setConfirmModal] = useState<{
     title: string;
     message: string;
@@ -51,7 +64,8 @@ export default function App() {
   });
 
   // Column configuration (name is always shown separately, not as a column)
-  const allColumns: { key: keyof Item; label: string }[] = [
+  // Built-in columns + dynamic custom fields
+  const builtInColumns: { key: keyof Item; label: string }[] = [
     { key: 'current_location', label: 'Location' },
     { key: 'updated_at', label: 'Updated' },
     { key: 'created_at', label: 'Added' },
@@ -63,6 +77,16 @@ export default function App() {
     { key: 'tags', label: 'Tags' },
     { key: 'notes', label: 'Notes' },
   ];
+
+  // Combine built-in columns with custom fields
+  const allColumns = useMemo(() => {
+    const customCols = customFields.map(cf => ({
+      key: cf.key as keyof Item,
+      label: cf.label,
+      isCustom: true
+    }));
+    return [...builtInColumns, ...customCols];
+  }, [customFields]);
   const defaultColumns: (keyof Item)[] = ['current_location', 'updated_at'];
   const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(() => {
     const saved = localStorage.getItem('inventory-visible-columns');
@@ -216,6 +240,22 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('inventory-sort-direction', sortDirection);
   }, [sortDirection]);
+
+  // Persist custom fields to localStorage
+  useEffect(() => {
+    localStorage.setItem('inventory-custom-fields', JSON.stringify(customFields));
+  }, [customFields]);
+
+  // Custom field handlers
+  const addCustomField = (field: CustomFieldDefinition) => {
+    setCustomFields(prev => [...prev, field]);
+  };
+
+  const deleteCustomField = (key: string) => {
+    setCustomFields(prev => prev.filter(f => f.key !== key));
+    // Also remove from visible columns if present
+    setVisibleColumns(prev => prev.filter(col => col !== key));
+  };
 
   // Keyboard navigation handler
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -835,7 +875,13 @@ export default function App() {
                 )}
               </div>
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-between items-center">
+              <button
+                onClick={() => setShowCustomFields(true)}
+                className="text-sm text-blue-600 hover:text-blue-800"
+              >
+                + Manage Custom Fields
+              </button>
               <button
                 onClick={resetColumns}
                 className="text-sm text-gray-600 hover:text-gray-800"
@@ -1020,6 +1066,7 @@ export default function App() {
               selectedIndex={selectedIndex}
               selectedIds={selectedIds}
               visibleColumns={visibleColumns}
+              customFields={customFields}
               isAddingItem={isAddingItem}
               onDelete={handleDeleteItem}
               onUpdate={handleUpdateItem}
@@ -1065,6 +1112,16 @@ export default function App() {
       {/* Help Modal */}
       {showHelp && (
         <HelpModal onClose={() => setShowHelp(false)} />
+      )}
+
+      {/* Custom Fields Modal */}
+      {showCustomFields && (
+        <CustomFieldsModal
+          customFields={customFields}
+          onAdd={addCustomField}
+          onDelete={deleteCustomField}
+          onClose={() => setShowCustomFields(false)}
+        />
       )}
 
       {/* Confirm Modal */}

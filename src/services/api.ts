@@ -1,3 +1,10 @@
+// Custom field definition stored in localStorage
+export interface CustomFieldDefinition {
+  key: string;        // Internal key (e.g., "serial_number")
+  label: string;      // Display label (e.g., "Serial Number")
+  type: 'text' | 'number' | 'date';
+}
+
 export interface Item {
   id: number;
   name: string;
@@ -13,6 +20,7 @@ export interface Item {
   location_notes?: string;
   created_at?: string;
   updated_at?: string;
+  custom_fields?: Record<string, string | number>;
 }
 
 const API_BASE_URL = 'http://localhost:3000/api/v1';

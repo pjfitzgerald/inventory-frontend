@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useImperativeHandle, forwardRef, useRef } from 'react';
-import { Item } from '../services/api';
+import { Item, CustomFieldDefinition } from '../services/api';
 
 interface ItemListProps {
   items: Item[];
   selectedIndex: number;
   selectedIds: Set<number>;
-  visibleColumns: (keyof Item)[];
+  visibleColumns: (keyof Item | string)[];
+  customFields: CustomFieldDefinition[];
   isAddingItem?: boolean;
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
@@ -21,9 +22,22 @@ export interface ItemListHandle {
   closeAll: () => void;
 }
 
-// Helper to format cell values
-const formatCellValue = (item: Item, field: keyof Item): string => {
-  const value = item[field];
+// Helper to format cell values (handles both built-in and custom fields)
+const formatCellValue = (item: Item, field: keyof Item | string, customFields: CustomFieldDefinition[]): string => {
+  // Check if it's a custom field
+  const customField = customFields.find(cf => cf.key === field);
+  if (customField) {
+    const value = item.custom_fields?.[customField.key];
+    if (value === undefined || value === null) return '—';
+    if (customField.type === 'date' && value) {
+      return new Date(value as string).toLocaleDateString();
+    }
+    const str = String(value);
+    return str.trim() || '—';
+  }
+
+  // Built-in field handling
+  const value = item[field as keyof Item];
   if (value === undefined || value === null) return '—';
   if (field === 'created_at' || field === 'updated_at') {
     return new Date(value as string).toLocaleDateString();
@@ -36,7 +50,7 @@ const formatCellValue = (item: Item, field: keyof Item): string => {
 };
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, visibleColumns, isAddingItem = false, onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -107,17 +121,6 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, [selectedIndex, items]);
-
-  const handleExpand = (item: Item) => {
-    if (expandedId === item.id) {
-      setExpandedId(null);
-      setEditingId(null);
-    } else {
-      setExpandedId(item.id);
-      setEditingId(null);
-      setEditedItem(item);
-    }
-  };
 
   const handleEdit = (item: Item, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -204,7 +207,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               </span>
               {/* Other columns */}
               {visibleColumns.map((col) => {
-                const value = formatCellValue(item, col);
+                const value = formatCellValue(item, col, customFields);
                 return (
                   <span
                     key={col}
@@ -352,32 +355,73 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       </div>
                     )}
                   </div>
+                  {/* Custom Fields */}
+                  {customFields.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-gray-200">
+                      <label className="block text-sm text-gray-600">Custom Fields</label>
+                      <div className="grid grid-cols-2 gap-4">
+                        {customFields.map(cf => (
+                          <div key={cf.key}>
+                            <label className="block text-xs text-gray-500 mb-1">{cf.label}</label>
+                            <input
+                              type={cf.type === 'number' ? 'number' : cf.type === 'date' ? 'date' : 'text'}
+                              value={editedItem.custom_fields?.[cf.key] ?? ''}
+                              onChange={(e) => {
+                                const value = cf.type === 'number' && e.target.value
+                                  ? Number(e.target.value)
+                                  : e.target.value;
+                                setEditedItem({
+                                  ...editedItem,
+                                  custom_fields: {
+                                    ...editedItem.custom_fields,
+                                    [cf.key]: value
+                                  }
+                                });
+                              }}
+                              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
                     Save Changes
                   </button>
                 </form>
               ) : (
-                <div className="space-y-2 text-gray-600">
-                  {/* Always show name */}
-                  <p><span className="font-semibold">Name:</span> {item.name}</p>
-                  {Object.entries({
-                    Quantity: item.quantity,
-                    Weight: item.weight,
-                    Location: item.current_location,
-                    "Intended Location": item.intended_location,
-                    "Location Notes": item.location_notes,
-                    Owner: item.owner,
-                    Status: item.status,
-                    Notes: item.notes
-                  }).map(([label, value]) =>
-                    value !== undefined && value !== null && String(value).trim() !== '' ? (
-                      <p key={label}><span className="font-semibold">{label}:</span> {value}</p>
-                    ) : null
-                  )}
+                <div className="space-y-3 text-gray-600">
+                  {/* Grid layout for clear label/value separation */}
+                  <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                    {/* Always show name */}
+                    <span className="text-gray-500 text-sm">Name</span>
+                    <span className="font-medium">{item.name}</span>
+
+                    {/* Other fields */}
+                    {Object.entries({
+                      Quantity: item.quantity,
+                      Weight: item.weight,
+                      Location: item.current_location,
+                      "Intended Location": item.intended_location,
+                      "Location Notes": item.location_notes,
+                      Owner: item.owner,
+                      Status: item.status,
+                      Notes: item.notes
+                    }).map(([label, value]) =>
+                      value !== undefined && value !== null && String(value).trim() !== '' ? (
+                        <React.Fragment key={label}>
+                          <span className="text-gray-500 text-sm">{label}</span>
+                          <span>{value}</span>
+                        </React.Fragment>
+                      ) : null
+                    )}
+                  </div>
+
+                  {/* Tags section */}
                   {item.tags && item.tags.length > 0 && (
                     <div>
-                      <span className="font-semibold">Tags:</span>
-                      <div className="flex flex-wrap gap-1 mt-1">
+                      <span className="text-gray-500 text-sm block mb-1">Tags</span>
+                      <div className="flex flex-wrap gap-1">
                         {item.tags.map(tag => (
                           <span
                             key={tag}
@@ -389,8 +433,34 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       </div>
                     </div>
                   )}
+
+                  {/* Custom fields section */}
+                  {customFields.length > 0 && item.custom_fields && Object.keys(item.custom_fields).some(key =>
+                    customFields.some(cf => cf.key === key) &&
+                    item.custom_fields![key] !== undefined &&
+                    item.custom_fields![key] !== null &&
+                    String(item.custom_fields![key]).trim() !== ''
+                  ) && (
+                    <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 pt-2 border-t border-gray-200">
+                      {customFields.map(cf => {
+                        const value = item.custom_fields?.[cf.key];
+                        if (value === undefined || value === null || String(value).trim() === '') return null;
+                        const displayValue = cf.type === 'date' && value
+                          ? new Date(value as string).toLocaleDateString()
+                          : String(value);
+                        return (
+                          <React.Fragment key={cf.key}>
+                            <span className="text-gray-500 text-sm">{cf.label}</span>
+                            <span>{displayValue}</span>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Timestamps */}
                   {item.created_at && (
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-400 pt-2 border-t border-gray-200">
                       Added: {new Date(item.created_at).toLocaleDateString()}
                       {item.updated_at && item.updated_at !== item.created_at && (
                         <span> · Updated: {new Date(item.updated_at).toLocaleString(undefined, {
