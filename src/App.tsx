@@ -56,6 +56,12 @@ export default function App() {
     onConfirm: () => void;
   } | null>(null);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
+  const [importAddModeInfo, setImportAddModeInfo] = useState<{
+    file: File;
+    totalCount: number;
+    duplicateCount: number;
+    duplicateNames: string[];
+  } | null>(null);
   const [sortField, setSortField] = useState<keyof Item>(() => {
     const saved = localStorage.getItem('inventory-sort-field');
     return (saved as keyof Item) || 'updated_at';
@@ -727,7 +733,60 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const importFromCsv = async (file: File, mode: 'add' | 'replace') => {
+  // Helper to parse CSV and get item names for duplicate detection
+  const parseCSVLine = (line: string): string[] => {
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
+  const analyzeCSVForDuplicates = async (file: File): Promise<{ totalCount: number; duplicateCount: number; duplicateNames: string[] }> => {
+    const text = await file.text();
+    const lines = text.split('\n').filter(line => line.trim());
+    if (lines.length < 2) return { totalCount: 0, duplicateCount: 0, duplicateNames: [] };
+
+    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+    const nameIndex = headers.findIndex(h => h === 'item' || h === 'name');
+    if (nameIndex === -1) return { totalCount: lines.length - 1, duplicateCount: 0, duplicateNames: [] };
+
+    const existingNames = new Set(items.map(item => item.name.toLowerCase()));
+    const duplicateNames: string[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const values = parseCSVLine(lines[i]);
+      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
+      const name = values[nameIndex]?.trim();
+      if (name && existingNames.has(name.toLowerCase())) {
+        duplicateNames.push(name);
+      }
+    }
+
+    return {
+      totalCount: lines.length - 1,
+      duplicateCount: duplicateNames.length,
+      duplicateNames
+    };
+  };
+
+  const importFromCsv = async (file: File, mode: 'add' | 'replace', skipDuplicates: boolean = false) => {
     // If replace mode, delete all existing items first
     if (mode === 'replace') {
       for (const item of items) {
@@ -740,34 +799,12 @@ export default function App() {
       setItems([]);
     }
 
+    // Get existing names for duplicate check
+    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.toLowerCase())) : null;
+
     const text = await file.text();
     const lines = text.split('\n').filter(line => line.trim());
     if (lines.length < 2) return; // Need header + at least one data row
-
-    // Parse CSV header
-    const parseCSVLine = (line: string): string[] => {
-      const result: string[] = [];
-      let current = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        if (char === '"') {
-          if (inQuotes && line[i + 1] === '"') {
-            current += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (char === ',' && !inQuotes) {
-          result.push(current.trim());
-          current = '';
-        } else {
-          current += char;
-        }
-      }
-      result.push(current.trim());
-      return result;
-    };
 
     const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
 
@@ -862,8 +899,12 @@ export default function App() {
         itemData.custom_fields = customFieldData;
       }
 
-      // Only create item if it has a name
+      // Only create item if it has a name and passes duplicate check
       if (itemData.name) {
+        // Skip if duplicate checking is enabled and name already exists
+        if (existingNames && existingNames.has(itemData.name.toLowerCase())) {
+          continue;
+        }
         try {
           const createdItem = await api.createItem(itemData);
           createdItems.push(createdItem);
@@ -895,7 +936,7 @@ export default function App() {
     }
   };
 
-  const handleImportModeSelect = (mode: 'add' | 'replace') => {
+  const handleImportModeSelect = async (mode: 'add' | 'replace') => {
     if (!pendingImportFile) return;
 
     if (mode === 'replace') {
@@ -911,9 +952,22 @@ export default function App() {
         }
       });
     } else {
-      importFromCsv(pendingImportFile, 'add');
+      // Analyze CSV for duplicates
+      const analysis = await analyzeCSVForDuplicates(pendingImportFile);
+      setImportAddModeInfo({
+        file: pendingImportFile,
+        totalCount: analysis.totalCount,
+        duplicateCount: analysis.duplicateCount,
+        duplicateNames: analysis.duplicateNames
+      });
       setPendingImportFile(null);
     }
+  };
+
+  const handleAddModeSelect = (skipDuplicates: boolean) => {
+    if (!importAddModeInfo) return;
+    importFromCsv(importAddModeInfo.file, 'add', skipDuplicates);
+    setImportAddModeInfo(null);
   };
 
   if (loading) return <div className="text-center p-4">Loading...</div>;
@@ -1450,6 +1504,65 @@ export default function App() {
             <div className="p-4 border-t bg-gray-50">
               <button
                 onClick={() => setPendingImportFile(null)}
+                className="w-full p-2 text-gray-600 hover:text-gray-800"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Add Mode Modal (duplicate handling) */}
+      {importAddModeInfo && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-4 border-b">
+              <h2 className="text-lg font-semibold">Handle Duplicates</h2>
+            </div>
+            <div className="p-4 space-y-4">
+              <p className="text-gray-600">
+                Found {importAddModeInfo.totalCount} items in CSV.
+                {importAddModeInfo.duplicateCount > 0 ? (
+                  <span className="block mt-1 text-amber-600">
+                    {importAddModeInfo.duplicateCount} item{importAddModeInfo.duplicateCount !== 1 ? 's have' : ' has'} the same name as existing items.
+                  </span>
+                ) : (
+                  <span className="block mt-1 text-green-600">
+                    No duplicates found.
+                  </span>
+                )}
+              </p>
+              <div className="space-y-2">
+                <button
+                  onClick={() => handleAddModeSelect(false)}
+                  className="w-full p-3 text-left border rounded hover:bg-gray-50"
+                >
+                  <div className="font-medium">Add all items</div>
+                  <div className="text-sm text-gray-500">
+                    Import all {importAddModeInfo.totalCount} items, even if names match existing items
+                  </div>
+                </button>
+                <button
+                  onClick={() => handleAddModeSelect(true)}
+                  className={`w-full p-3 text-left border rounded hover:bg-gray-50 ${
+                    importAddModeInfo.duplicateCount === 0 ? 'opacity-50' : ''
+                  }`}
+                >
+                  <div className="font-medium">Skip duplicates</div>
+                  <div className="text-sm text-gray-500">
+                    {importAddModeInfo.duplicateCount > 0 ? (
+                      <>Import only {importAddModeInfo.totalCount - importAddModeInfo.duplicateCount} new items, skip {importAddModeInfo.duplicateCount} with matching names</>
+                    ) : (
+                      <>All items are new, nothing to skip</>
+                    )}
+                  </div>
+                </button>
+              </div>
+            </div>
+            <div className="p-4 border-t bg-gray-50">
+              <button
+                onClick={() => setImportAddModeInfo(null)}
                 className="w-full p-2 text-gray-600 hover:text-gray-800"
               >
                 Cancel
