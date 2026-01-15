@@ -185,7 +185,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       {items.map((item, index) => (
         <div key={item.id} id={`item-${item.id}`} className="divide-y divide-gray-100">
           <div
-            className={`p-2 flex justify-between items-center cursor-pointer transition-colors ${
+            className={`p-2 cursor-pointer transition-colors ${
               index === selectedIndex
                 ? isAddingItem
                   ? 'bg-gray-50 border-l-4 border-gray-300'
@@ -199,59 +199,112 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               onToggleSelect(item.id, index, e.ctrlKey || e.metaKey);
             }}
           >
-            <div
-              className="grid gap-4 flex-1 min-w-0"
-              style={{
-                gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
-              }}
-            >
-              {/* Name column (always first, wider) */}
-              <span
-                className="truncate font-medium"
-                title={item.name}
-              >
-                {item.name}
-              </span>
-              {/* Other columns */}
-              {visibleColumns.map((col) => {
-                const value = formatCellValue(item, col, customFields);
-                return (
-                  <span
-                    key={col}
-                    className="truncate text-gray-500 text-sm"
-                    title={value !== '—' ? value : undefined}
+            {/* Mobile layout - stacked, visible below sm breakpoint */}
+            <div className="sm:hidden">
+              <div className="flex justify-between items-start gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-base truncate" title={item.name}>
+                    {item.name}
+                  </div>
+                  {item.current_location && (
+                    <div className="text-sm text-gray-500 truncate">
+                      <span className="text-gray-400">Location:</span> {item.current_location}
+                    </div>
+                  )}
+                  {item.tags && item.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {item.tags.slice(0, 3).map(tag => (
+                        <span
+                          key={tag}
+                          className="px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded text-xs"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                      {item.tags.length > 3 && (
+                        <span className="text-xs text-gray-400">+{item.tags.length - 3}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                  {expandedId === item.id && (
+                    <button
+                      onClick={(e) => handleEdit(item, e)}
+                      className="px-2 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                    >
+                      {editingId === item.id ? 'Cancel' : 'Edit'}
+                    </button>
+                  )}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(item.id);
+                    }}
+                    className="px-2 py-1 text-red-600 hover:text-red-700 text-sm"
                   >
-                    {value}
-                  </span>
-                );
-              })}
+                    Delete
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {expandedId === item.id && (
-                <button
-                  onClick={(e) => handleEdit(item, e)}
-                  className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
-                >
-                  {editingId === item.id ? 'Cancel' : 'Edit'}
-                </button>
-              )}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(item.id);
+
+            {/* Desktop layout - grid, visible at sm breakpoint and above */}
+            <div className="hidden sm:flex justify-between items-center">
+              <div
+                className="grid gap-4 flex-1 min-w-0"
+                style={{
+                  gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
                 }}
-                className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
               >
-                Delete
-              </button>
+                {/* Name column (always first, wider) */}
+                <span
+                  className="truncate font-medium"
+                  title={item.name}
+                >
+                  {item.name}
+                </span>
+                {/* Other columns */}
+                {visibleColumns.map((col) => {
+                  const value = formatCellValue(item, col, customFields);
+                  return (
+                    <span
+                      key={col}
+                      className="truncate text-gray-500 text-sm"
+                      title={value !== '—' ? value : undefined}
+                    >
+                      {value}
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {expandedId === item.id && (
+                  <button
+                    onClick={(e) => handleEdit(item, e)}
+                    className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                  >
+                    {editingId === item.id ? 'Cancel' : 'Edit'}
+                  </button>
+                )}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(item.id);
+                  }}
+                  className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Expanded Details Section */}
           {expandedId === item.id && (
-            <div className="p-4 bg-gray-50">
+            <div className="p-3 sm:p-4 bg-gray-50">
               {editingId === item.id && editedItem ? (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
                   <div>
                     <label className="block text-sm text-gray-600 mb-1">Name</label>
                     <input
@@ -262,7 +315,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div>
                       <label className="block text-sm text-gray-600 mb-1">Quantity</label>
                       <input

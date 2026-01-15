@@ -732,39 +732,46 @@ export default function App() {
       <div className="max-w-6xl mx-auto w-full flex flex-col flex-1 min-h-0">
         {/* Header Section */}
         <div className="mb-4 flex justify-between items-center flex-shrink-0">
-          <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-2xl text-gray-700">
+          <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-xl sm:text-2xl text-gray-700">
             inventory
           </h1>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
+            {/* Help and Export - hidden on mobile */}
             <button
               onClick={() => setShowHelp(true)}
-              className="text-gray-600 hover:text-gray-800"
+              className="hidden sm:block text-gray-600 hover:text-gray-800"
               title="Keyboard shortcuts (press ?)"
             >
               Help
             </button>
             <button
               onClick={exportToCsv}
-              className="text-gray-600 hover:text-gray-800"
+              className="hidden sm:block text-gray-600 hover:text-gray-800"
             >
               Export CSV
             </button>
+            {/* Columns - icon only on mobile */}
             <button
               onClick={() => setIsColumnsVisible(!isColumnsVisible)}
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+              className="flex items-center gap-1 sm:gap-2 text-gray-600 hover:text-gray-800"
+              title="Columns"
             >
-              <span>Columns</span>
-              <span className="bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full text-sm">
+              <span className="hidden sm:inline">Columns</span>
+              <span className="sm:hidden text-lg">&#9776;</span>
+              <span className="bg-gray-200 text-gray-600 px-1.5 sm:px-2 py-0.5 rounded-full text-xs sm:text-sm">
                 {visibleColumns.length}
               </span>
             </button>
+            {/* Filters */}
             <button
               onClick={() => setIsFiltersVisible(!isFiltersVisible)}
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+              className="flex items-center gap-1 sm:gap-2 text-gray-600 hover:text-gray-800"
+              title="Filters"
             >
-              <span>Filters</span>
+              <span className="hidden sm:inline">Filters</span>
+              <span className="sm:hidden text-lg">&#9881;</span>
               {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
+                <span className="bg-blue-500 text-white px-1.5 sm:px-2 py-0.5 rounded-full text-xs sm:text-sm">
                   {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                     .filter(Boolean).length}
                 </span>
@@ -775,8 +782,8 @@ export default function App() {
 
         {/* Collapsible Filters */}
         {isFiltersVisible && (
-          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
-            <div className="grid grid-cols-2 gap-4">
+          <div className="mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-sm text-gray-600 mb-1">Location</label>
                 <select 
@@ -824,7 +831,7 @@ export default function App() {
 
         {/* Collapsible Columns Config */}
         {isColumnsVisible && (
-          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
+          <div className="mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
             <div>
               <label className="block text-sm text-gray-600 mb-2">Visible Columns (drag to reorder)</label>
               <div className="flex flex-wrap gap-2">
@@ -914,8 +921,8 @@ export default function App() {
             </div>
 
             {isAddingItem && (
-              <div className="p-4 bg-gray-50">
-                <form onSubmit={handleAddSubmit} className="space-y-4">
+              <div className="p-3 sm:p-4 bg-gray-50">
+                <form onSubmit={handleAddSubmit} className="space-y-3 sm:space-y-4">
                   <input
                     ref={addItemNameRef}
                     name="name"
@@ -925,7 +932,7 @@ export default function App() {
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <input
                       name="quantity"
                       type="number"
@@ -994,7 +1001,7 @@ export default function App() {
                       Cancel
                     </button>
                   </div>
-                  <p className="text-xs text-gray-400 text-center">
+                  <p className="hidden sm:block text-xs text-gray-400 text-center">
                     <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">Esc</kbd> to exit field, then <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">a</kbd> to hide (keeps data) or <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">c</kbd> to clear
                   </p>
                 </form>
@@ -1002,9 +1009,9 @@ export default function App() {
             )}
           </div>
 
-          {/* Column Headers - outside scroll container with scrollbar offset */}
+          {/* Column Headers - outside scroll container with scrollbar offset, hidden on mobile */}
           <div
-            className="p-2 bg-gray-100 border-b flex justify-between items-center"
+            className="p-2 bg-gray-100 border-b hidden sm:flex justify-between items-center"
             style={{ paddingRight: scrollbarWidth > 0 ? `calc(0.5rem + ${scrollbarWidth}px)` : undefined }}
           >
             <div
