@@ -112,13 +112,20 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
     }
   }));
 
-  // Auto-expand when selection changes to keep selected item visible
+  // When selection changes, scroll into view and move expanded details if open
   useEffect(() => {
-    // Scroll selected item into view
     const selectedItem = items[selectedIndex];
     if (selectedItem) {
+      // Scroll selected item into view
       const element = document.getElementById(`item-${selectedItem.id}`);
       element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+      // If details are expanded on a different item, move expansion to selected item
+      if (expandedId !== null && expandedId !== selectedItem.id) {
+        setExpandedId(selectedItem.id);
+        setEditingId(null); // Close edit mode when moving to new item
+        setEditedItem(selectedItem);
+      }
     }
   }, [selectedIndex, items]);
 
