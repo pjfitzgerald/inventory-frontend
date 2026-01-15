@@ -118,7 +118,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
     if (selectedItem) {
       // Scroll selected item into view
       const element = document.getElementById(`item-${selectedItem.id}`);
-      element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      element?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
 
       // If details are expanded on a different item, move expansion to selected item
       if (expandedId !== null && expandedId !== selectedItem.id) {

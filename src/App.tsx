@@ -55,6 +55,7 @@ export default function App() {
     confirmStyle: 'danger' | 'primary';
     onConfirm: () => void;
   } | null>(null);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [sortField, setSortField] = useState<keyof Item>(() => {
     const saved = localStorage.getItem('inventory-sort-field');
     return (saved as keyof Item) || 'updated_at';
@@ -726,7 +727,19 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const importFromCsv = async (file: File) => {
+  const importFromCsv = async (file: File, mode: 'add' | 'replace') => {
+    // If replace mode, delete all existing items first
+    if (mode === 'replace') {
+      for (const item of items) {
+        try {
+          await api.deleteItem(item.id);
+        } catch (error) {
+          console.error('Error deleting item:', error);
+        }
+      }
+      setItems([]);
+    }
+
     const text = await file.text();
     const lines = text.split('\n').filter(line => line.trim());
     if (lines.length < 2) return; // Need header + at least one data row
@@ -874,7 +887,32 @@ export default function App() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      importFromCsv(file);
+      setPendingImportFile(file);
+    }
+    // Reset file input so same file can be selected again
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleImportModeSelect = (mode: 'add' | 'replace') => {
+    if (!pendingImportFile) return;
+
+    if (mode === 'replace') {
+      setConfirmModal({
+        title: 'Replace All Items',
+        message: `This will delete all ${items.length} existing items and import the CSV data. This action cannot be undone.`,
+        confirmText: 'Replace All',
+        confirmStyle: 'danger',
+        onConfirm: () => {
+          importFromCsv(pendingImportFile, 'replace');
+          setPendingImportFile(null);
+          setConfirmModal(null);
+        }
+      });
+    } else {
+      importFromCsv(pendingImportFile, 'add');
+      setPendingImportFile(null);
     }
   };
 
@@ -1375,6 +1413,50 @@ export default function App() {
           onConfirm={confirmModal.onConfirm}
           onCancel={() => setConfirmModal(null)}
         />
+      )}
+
+      {/* Import Mode Modal */}
+      {pendingImportFile && !confirmModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-4 border-b">
+              <h2 className="text-lg font-semibold">Import CSV</h2>
+            </div>
+            <div className="p-4 space-y-4">
+              <p className="text-gray-600">
+                How would you like to import "{pendingImportFile.name}"?
+              </p>
+              <div className="space-y-2">
+                <button
+                  onClick={() => handleImportModeSelect('add')}
+                  className="w-full p-3 text-left border rounded hover:bg-gray-50 flex justify-between items-center"
+                >
+                  <div>
+                    <div className="font-medium">Add to existing items</div>
+                    <div className="text-sm text-gray-500">Import as new items alongside your current {items.length} items</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => handleImportModeSelect('replace')}
+                  className="w-full p-3 text-left border border-red-200 rounded hover:bg-red-50 flex justify-between items-center"
+                >
+                  <div>
+                    <div className="font-medium text-red-600">Replace all items</div>
+                    <div className="text-sm text-gray-500">Delete all existing items and import only the CSV data</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+            <div className="p-4 border-t bg-gray-50">
+              <button
+                onClick={() => setPendingImportFile(null)}
+                className="w-full p-2 text-gray-600 hover:text-gray-800"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
