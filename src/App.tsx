@@ -61,7 +61,10 @@ export default function App() {
     totalCount: number;
     duplicateCount: number;
     duplicateNames: string[];
+    newNames: string[];
   } | null>(null);
+  const [showDuplicatesList, setShowDuplicatesList] = useState(false);
+  const [showNewItemsList, setShowNewItemsList] = useState(false);
   const [sortField, setSortField] = useState<keyof Item>(() => {
     const saved = localStorage.getItem('inventory-sort-field');
     return (saved as keyof Item) || 'updated_at';
@@ -758,31 +761,37 @@ export default function App() {
     return result;
   };
 
-  const analyzeCSVForDuplicates = async (file: File): Promise<{ totalCount: number; duplicateCount: number; duplicateNames: string[] }> => {
+  const analyzeCSVForDuplicates = async (file: File): Promise<{ totalCount: number; duplicateCount: number; duplicateNames: string[]; newNames: string[] }> => {
     const text = await file.text();
     const lines = text.split('\n').filter(line => line.trim());
-    if (lines.length < 2) return { totalCount: 0, duplicateCount: 0, duplicateNames: [] };
+    if (lines.length < 2) return { totalCount: 0, duplicateCount: 0, duplicateNames: [], newNames: [] };
 
     const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
     const nameIndex = headers.findIndex(h => h === 'item' || h === 'name');
-    if (nameIndex === -1) return { totalCount: lines.length - 1, duplicateCount: 0, duplicateNames: [] };
+    if (nameIndex === -1) return { totalCount: lines.length - 1, duplicateCount: 0, duplicateNames: [], newNames: [] };
 
     const existingNames = new Set(items.map(item => item.name.toLowerCase()));
     const duplicateNames: string[] = [];
+    const newNames: string[] = [];
 
     for (let i = 1; i < lines.length; i++) {
       const values = parseCSVLine(lines[i]);
       if (values.length === 0 || (values.length === 1 && !values[0])) continue;
       const name = values[nameIndex]?.trim();
-      if (name && existingNames.has(name.toLowerCase())) {
-        duplicateNames.push(name);
+      if (name) {
+        if (existingNames.has(name.toLowerCase())) {
+          duplicateNames.push(name);
+        } else {
+          newNames.push(name);
+        }
       }
     }
 
     return {
       totalCount: lines.length - 1,
       duplicateCount: duplicateNames.length,
-      duplicateNames
+      duplicateNames,
+      newNames
     };
   };
 
@@ -958,8 +967,11 @@ export default function App() {
         file: pendingImportFile,
         totalCount: analysis.totalCount,
         duplicateCount: analysis.duplicateCount,
-        duplicateNames: analysis.duplicateNames
+        duplicateNames: analysis.duplicateNames,
+        newNames: analysis.newNames
       });
+      setShowDuplicatesList(false);
+      setShowNewItemsList(false);
       setPendingImportFile(null);
     }
   };
@@ -968,6 +980,8 @@ export default function App() {
     if (!importAddModeInfo) return;
     importFromCsv(importAddModeInfo.file, 'add', skipDuplicates);
     setImportAddModeInfo(null);
+    setShowDuplicatesList(false);
+    setShowNewItemsList(false);
   };
 
   if (loading) return <div className="text-center p-4">Loading...</div>;
@@ -1516,11 +1530,11 @@ export default function App() {
       {/* Import Add Mode Modal (duplicate handling) */}
       {importAddModeInfo && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
-            <div className="p-4 border-b">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 max-h-[90vh] flex flex-col">
+            <div className="p-4 border-b flex-shrink-0">
               <h2 className="text-lg font-semibold">Handle Duplicates</h2>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-4 overflow-y-auto flex-1">
               <p className="text-gray-600">
                 Found {importAddModeInfo.totalCount} items in CSV.
                 {importAddModeInfo.duplicateCount > 0 ? (
@@ -1559,8 +1573,61 @@ export default function App() {
                   </div>
                 </button>
               </div>
+
+              {/* Toggleable item lists */}
+              <div className="space-y-2 pt-2 border-t">
+                {/* Duplicates list */}
+                <div>
+                  <button
+                    onClick={() => setShowDuplicatesList(!showDuplicatesList)}
+                    className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-800"
+                    disabled={importAddModeInfo.duplicateCount === 0}
+                  >
+                    <span className={`transform transition-transform ${showDuplicatesList ? 'rotate-90' : ''}`}>
+                      ▶
+                    </span>
+                    <span className={importAddModeInfo.duplicateCount === 0 ? 'text-gray-400' : ''}>
+                      Matching/duplicate items ({importAddModeInfo.duplicateCount})
+                    </span>
+                  </button>
+                  {showDuplicatesList && importAddModeInfo.duplicateCount > 0 && (
+                    <div className="mt-2 ml-5 p-2 bg-amber-50 border border-amber-200 rounded max-h-32 overflow-y-auto">
+                      <ul className="text-sm text-gray-700 space-y-1">
+                        {importAddModeInfo.duplicateNames.map((name, idx) => (
+                          <li key={idx} className="truncate">{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* New items list */}
+                <div>
+                  <button
+                    onClick={() => setShowNewItemsList(!showNewItemsList)}
+                    className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-800"
+                    disabled={importAddModeInfo.newNames.length === 0}
+                  >
+                    <span className={`transform transition-transform ${showNewItemsList ? 'rotate-90' : ''}`}>
+                      ▶
+                    </span>
+                    <span className={importAddModeInfo.newNames.length === 0 ? 'text-gray-400' : ''}>
+                      New items to import ({importAddModeInfo.newNames.length})
+                    </span>
+                  </button>
+                  {showNewItemsList && importAddModeInfo.newNames.length > 0 && (
+                    <div className="mt-2 ml-5 p-2 bg-green-50 border border-green-200 rounded max-h-32 overflow-y-auto">
+                      <ul className="text-sm text-gray-700 space-y-1">
+                        {importAddModeInfo.newNames.map((name, idx) => (
+                          <li key={idx} className="truncate">{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="p-4 border-t bg-gray-50">
+            <div className="p-4 border-t bg-gray-50 flex-shrink-0">
               <button
                 onClick={() => setImportAddModeInfo(null)}
                 className="w-full p-2 text-gray-600 hover:text-gray-800"
