@@ -770,7 +770,7 @@ export default function App() {
     const nameIndex = headers.findIndex(h => h === 'item' || h === 'name');
     if (nameIndex === -1) return { totalCount: lines.length - 1, duplicateCount: 0, duplicateNames: [], newNames: [] };
 
-    const existingNames = new Set(items.map(item => item.name.toLowerCase()));
+    const existingNames = new Set(items.map(item => item.name.trim().toLowerCase()));
     const duplicateNames: string[] = [];
     const newNames: string[] = [];
 
