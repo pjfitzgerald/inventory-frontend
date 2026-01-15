@@ -349,6 +349,24 @@ export default function App() {
       return;
     }
 
+    // Enter: Save when in add/edit mode but not in an input field
+    if (e.key === 'Enter' && !isInInput) {
+      if (isAddingItem) {
+        e.preventDefault();
+        // Trigger form submission programmatically
+        const form = document.querySelector('form[data-add-item-form]') as HTMLFormElement;
+        if (form) {
+          form.requestSubmit();
+        }
+        return;
+      }
+      if (isInEditMode) {
+        e.preventDefault();
+        itemListRef.current?.saveEdit();
+        return;
+      }
+    }
+
     // Don't process other shortcuts when in input/edit mode
     if (isInInput || isInEditMode) return;
 
@@ -1280,7 +1298,11 @@ export default function App() {
 
             {isAddingItem && (
               <div className="p-3 sm:p-4 bg-gray-50">
-                <form onSubmit={handleAddSubmit} className="space-y-3 sm:space-y-4">
+                <form
+                  data-add-item-form
+                  onSubmit={handleAddSubmit}
+                  className="space-y-3 sm:space-y-4"
+                >
                   <input
                     ref={addItemNameRef}
                     name="name"

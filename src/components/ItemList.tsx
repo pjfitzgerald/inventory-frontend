@@ -20,6 +20,7 @@ export interface ItemListHandle {
   deleteSelected: () => void;
   isEditing: () => boolean;
   closeAll: () => void;
+  saveEdit: () => void;
 }
 
 // Helper to format cell values (handles both built-in and custom fields)
@@ -109,6 +110,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
     closeAll: () => {
       setExpandedId(null);
       setEditingId(null);
+    },
+    saveEdit: () => {
+      if (editedItem) {
+        onUpdate(editedItem);
+        setEditingId(null);
+        setTagInput('');
+      }
     }
   }));
 
@@ -330,7 +338,10 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
           {expandedId === item.id && (
             <div className="p-3 sm:p-4 bg-gray-50">
               {editingId === item.id && editedItem ? (
-                <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
+                <form
+                  onSubmit={handleSubmit}
+                  className="space-y-3 sm:space-y-4"
+                >
                   <div>
                     <label className="block text-sm text-gray-600 mb-1">Name</label>
                     <input
