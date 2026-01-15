@@ -110,6 +110,7 @@ export default function App() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const itemListRef = useRef<ItemListHandle>(null);
   const addItemNameRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Get unique values for filter dropdowns
   const locations = [...new Set(items.map(item => item.current_location).filter(Boolean))];
@@ -725,6 +726,158 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const importFromCsv = async (file: File) => {
+    const text = await file.text();
+    const lines = text.split('\n').filter(line => line.trim());
+    if (lines.length < 2) return; // Need header + at least one data row
+
+    // Parse CSV header
+    const parseCSVLine = (line: string): string[] => {
+      const result: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    };
+
+    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+
+    // Map known column names to Item fields
+    const knownColumnMap: Record<string, keyof Item> = {
+      'item': 'name',
+      'name': 'name',
+      'quantity': 'quantity',
+      'category': 'category',
+      'tags': 'tags',
+      'current location': 'current_location',
+      'current_location': 'current_location',
+      'location': 'current_location',
+      'weight': 'weight',
+      'owner': 'owner',
+      'intended location': 'intended_location',
+      'intended_location': 'intended_location',
+      'notes': 'notes',
+      'location notes': 'location_notes',
+      'location_notes': 'location_notes',
+      'status': 'status',
+    };
+
+    // Columns to skip (they're set by the server)
+    const skipColumns = ['created_at', 'updated_at', 'id'];
+
+    // Identify unknown columns (for custom fields)
+    const unknownColumns: { index: number; header: string }[] = [];
+    headers.forEach((header, index) => {
+      if (!knownColumnMap[header] && !skipColumns.includes(header)) {
+        unknownColumns.push({ index, header });
+      }
+    });
+
+    // Create custom field definitions for unknown columns
+    const newCustomFields: CustomFieldDefinition[] = [];
+    for (const { header } of unknownColumns) {
+      const key = header.toLowerCase().replace(/\s+/g, '_');
+      // Check if this custom field already exists
+      if (!customFields.some(cf => cf.key === key)) {
+        newCustomFields.push({
+          key,
+          label: header.charAt(0).toUpperCase() + header.slice(1),
+          type: 'text'
+        });
+      }
+    }
+
+    // Add new custom fields
+    if (newCustomFields.length > 0) {
+      setCustomFields(prev => [...prev, ...newCustomFields]);
+    }
+
+    // Parse data rows and create items
+    const createdItems: Item[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const values = parseCSVLine(lines[i]);
+      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
+
+      const itemData: Partial<Item> = {};
+      const customFieldData: Record<string, string | number> = {};
+
+      headers.forEach((header, index) => {
+        const value = values[index] || '';
+
+        if (skipColumns.includes(header)) return;
+
+        const knownField = knownColumnMap[header];
+        if (knownField) {
+          if (knownField === 'tags') {
+            // Parse comma-separated tags
+            itemData.tags = value ? value.split(',').map(t => t.trim()).filter(Boolean) : [];
+          } else if (knownField === 'quantity' || knownField === 'weight') {
+            const num = parseFloat(value);
+            if (!isNaN(num)) {
+              (itemData as Record<string, number>)[knownField] = num;
+            }
+          } else {
+            (itemData as Record<string, string>)[knownField] = value;
+          }
+        } else {
+          // Unknown column -> custom field
+          const key = header.toLowerCase().replace(/\s+/g, '_');
+          if (value) {
+            customFieldData[key] = value;
+          }
+        }
+      });
+
+      // Add custom fields to item data
+      if (Object.keys(customFieldData).length > 0) {
+        itemData.custom_fields = customFieldData;
+      }
+
+      // Only create item if it has a name
+      if (itemData.name) {
+        try {
+          const createdItem = await api.createItem(itemData);
+          createdItems.push(createdItem);
+        } catch (error) {
+          console.error('Error creating item:', error, itemData);
+        }
+      }
+    }
+
+    // Add created items to state
+    if (createdItems.length > 0) {
+      setItems(prev => [...createdItems, ...prev]);
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      importFromCsv(file);
+    }
+  };
+
   if (loading) return <div className="text-center p-4">Loading...</div>;
   if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
 
@@ -737,6 +890,15 @@ export default function App() {
             inventory
           </h1>
 
+          {/* Hidden file input for CSV import */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+
           {/* Desktop navigation */}
           <div className="hidden sm:flex items-center gap-4">
             <button
@@ -745,6 +907,12 @@ export default function App() {
               title="Keyboard shortcuts (press ?)"
             >
               Help
+            </button>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="text-gray-600 hover:text-gray-800"
+            >
+              Import CSV
             </button>
             <button
               onClick={exportToCsv}
@@ -799,6 +967,15 @@ export default function App() {
                 className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
               >
                 Help
+              </button>
+              <button
+                onClick={() => {
+                  fileInputRef.current?.click();
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Import CSV
               </button>
               <button
                 onClick={() => {
