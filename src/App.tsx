@@ -1,40 +1,131 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SearchBar } from './components/SearchBar';
-import { ItemList } from './components/ItemList';
-import { api } from './services/api';
-
+import { ItemList, ItemListHandle } from './components/ItemList';
+import { BulkEditModal } from './components/BulkEditModal';
+import { HelpModal } from './components/HelpModal';
+import { ConfirmModal } from './components/ConfirmModal';
+import { CustomFieldsModal } from './components/CustomFieldsModal';
+import { api, Item, CustomFieldDefinition } from './services/api';
 
 export default function App() {
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
   const [selectedOwner, setSelectedOwner] = useState('');
   const [selectedIntendedLocation, setSelectedIntendedLocation] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState(''); // for sell/discard
-  const [filteredItems, setFilteredItems] = useState([]);
+  const [selectedStatus, setSelectedStatus] = useState('');
+  const [filteredItems, setFilteredItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [newItem, setNewItem] = useState({
     name: '',
-    category: '',
+    quantity: '',
+    weight: '',
     current_location: '',
     intended_location: '',
     owner: '',
-    status: '',
+    status: 'Keep',
     notes: ''
   });
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
+  const [isColumnsVisible, setIsColumnsVisible] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showCustomFields, setShowCustomFields] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [customFields, setCustomFields] = useState<CustomFieldDefinition[]>(() => {
+    const saved = localStorage.getItem('inventory-custom-fields');
+    if (saved) {
+      try {
+        return JSON.parse(saved) as CustomFieldDefinition[];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmText: string;
+    confirmStyle: 'danger' | 'primary';
+    onConfirm: () => void;
+  } | null>(null);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
+  const [importAddModeInfo, setImportAddModeInfo] = useState<{
+    file: File;
+    totalCount: number;
+    duplicateCount: number;
+    duplicateNames: string[];
+    newNames: string[];
+  } | null>(null);
+  const [showDuplicatesList, setShowDuplicatesList] = useState(false);
+  const [showNewItemsList, setShowNewItemsList] = useState(false);
+  const [sortField, setSortField] = useState<keyof Item>(() => {
+    const saved = localStorage.getItem('inventory-sort-field');
+    return (saved as keyof Item) || 'updated_at';
+  });
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(() => {
+    const saved = localStorage.getItem('inventory-sort-direction');
+    return (saved as 'asc' | 'desc') || 'desc';
+  });
 
+  // Column configuration (name is always shown separately, not as a column)
+  // Built-in columns + dynamic custom fields
+  const builtInColumns: { key: keyof Item; label: string }[] = [
+    { key: 'current_location', label: 'Location' },
+    { key: 'updated_at', label: 'Updated' },
+    { key: 'created_at', label: 'Added' },
+    { key: 'quantity', label: 'Quantity' },
+    { key: 'weight', label: 'Weight' },
+    { key: 'owner', label: 'Owner' },
+    { key: 'intended_location', label: 'Intended Location' },
+    { key: 'status', label: 'Status' },
+    { key: 'tags', label: 'Tags' },
+    { key: 'notes', label: 'Notes' },
+  ];
 
-  // Get unique categories from items
-  const categories = [...new Set(items.map(item => item.category).filter(Boolean))];
-  const tags = [...new Set(items.flatMap(item => item.tags || []))];
+  // Combine built-in columns with custom fields
+  const allColumns = useMemo(() => {
+    const customCols = customFields.map(cf => ({
+      key: cf.key as keyof Item,
+      label: cf.label,
+      isCustom: true
+    }));
+    return [...builtInColumns, ...customCols];
+  }, [customFields]);
+  const defaultColumns: (keyof Item)[] = ['current_location', 'updated_at'];
+  const [visibleColumns, setVisibleColumns] = useState<(keyof Item)[]>(() => {
+    const saved = localStorage.getItem('inventory-visible-columns');
+    if (saved) {
+      try {
+        // Filter out deprecated columns
+        const parsed = JSON.parse(saved) as (keyof Item)[];
+        return parsed.filter(col => col !== 'name' && col !== 'category');
+      } catch {
+        return defaultColumns;
+      }
+    }
+    return defaultColumns;
+  });
+  const [draggedColumn, setDraggedColumn] = useState<keyof Item | null>(null);
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
+
+  // Refs for keyboard navigation and layout
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const itemListRef = useRef<ItemListHandle>(null);
+  const addItemNameRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Get unique values for filter dropdowns
   const locations = [...new Set(items.map(item => item.current_location).filter(Boolean))];
-  const owners = [...new Set(items.map(item => item.owner).filter(Boolean))];
-  const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))];
+  // const owners = [...new Set(items.map(item => item.owner).filter(Boolean))]; // TODO: Add owner filter UI
+  // const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))]; // TODO: Add intended location filter UI
   const statuses = ['Keep', 'Sell', 'Discard'];
 
     useEffect(() => {
@@ -43,24 +134,375 @@ export default function App() {
   
   useEffect(() => {
     let filtered = items;
-    
-    if (selectedCategory) filtered = filtered.filter(item => item.category === selectedCategory);
+
     if (selectedTag) filtered = filtered.filter(item => item.tags?.includes(selectedTag));
     if (selectedLocation) filtered = filtered.filter(item => item.current_location === selectedLocation);
     if (selectedOwner) filtered = filtered.filter(item => item.owner === selectedOwner);
     if (selectedIntendedLocation) filtered = filtered.filter(item => item.intended_location === selectedIntendedLocation);
     if (selectedStatus) filtered = filtered.filter(item => item.status === selectedStatus);
-    
+
     if (searchQuery) {
-      filtered = filtered.filter(item =>
-        item.name.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+      // Check for field-specific search (e.g., "name:pouch" or "location:kitchen")
+      const fieldSearchMatch = searchQuery.match(/^(\w+):(.+)$/);
+
+      if (fieldSearchMatch) {
+        const [, fieldName, searchValue] = fieldSearchMatch;
+        const query = searchValue.toLowerCase().trim();
+        const field = fieldName.toLowerCase();
+
+        filtered = filtered.filter(item => {
+          switch (field) {
+            case 'name':
+              return item.name.toLowerCase().includes(query);
+            case 'location':
+            case 'loc':
+              return item.current_location?.toLowerCase().includes(query);
+            case 'tag':
+            case 'tags':
+              return item.tags?.some(t => t.toLowerCase().includes(query));
+            case 'owner':
+              return item.owner?.toLowerCase().includes(query);
+            case 'status':
+              return item.status?.toLowerCase().includes(query);
+            case 'notes':
+            case 'note':
+              return item.notes?.toLowerCase().includes(query);
+            case 'intended':
+            case 'intended_location':
+              return item.intended_location?.toLowerCase().includes(query);
+            default:
+              // If field not recognized, search all fields
+              return item.name.toLowerCase().includes(query) ||
+                item.current_location?.toLowerCase().includes(query) ||
+                item.tags?.some(t => t.toLowerCase().includes(query)) ||
+                item.notes?.toLowerCase().includes(query);
+          }
+        });
+      } else {
+        // General search across multiple fields including tags
+        const query = searchQuery.toLowerCase();
+        filtered = filtered.filter(item =>
+          item.name.toLowerCase().includes(query) ||
+          item.current_location?.toLowerCase().includes(query) ||
+          item.tags?.some(t => t.toLowerCase().includes(query)) ||
+          item.notes?.toLowerCase().includes(query)
+        );
+      }
     }
-    
+
+    // Sort the filtered results
+    filtered = [...filtered].sort((a, b) => {
+      const aRaw = a[sortField];
+      const bRaw = b[sortField];
+
+      // Handle different field types
+      let aVal: string | number;
+      let bVal: string | number;
+
+      if (sortField === 'created_at' || sortField === 'updated_at') {
+        aVal = aRaw ? String(aRaw) : '';
+        bVal = bRaw ? String(bRaw) : '';
+      } else if (sortField === 'quantity' || sortField === 'weight') {
+        aVal = typeof aRaw === 'number' ? aRaw : 0;
+        bVal = typeof bRaw === 'number' ? bRaw : 0;
+      } else if (sortField === 'tags') {
+        aVal = Array.isArray(aRaw) ? aRaw.join(', ').toLowerCase() : '';
+        bVal = Array.isArray(bRaw) ? bRaw.join(', ').toLowerCase() : '';
+      } else {
+        aVal = (String(aRaw || '')).toLowerCase();
+        bVal = (String(bRaw || '')).toLowerCase();
+      }
+
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+
     setFilteredItems(filtered);
-  }, [searchQuery, items, selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]);
+  }, [searchQuery, items, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus, sortField, sortDirection]);
 
+  // Reset selection when filtered items change
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [filteredItems.length]);
 
+  // Measure scrollbar width for header alignment
+  useEffect(() => {
+    const measureScrollbar = () => {
+      if (scrollContainerRef.current) {
+        const width = scrollContainerRef.current.offsetWidth - scrollContainerRef.current.clientWidth;
+        setScrollbarWidth(width);
+      }
+    };
+    measureScrollbar();
+    // Re-measure when items change (scrollbar may appear/disappear)
+    window.addEventListener('resize', measureScrollbar);
+    return () => window.removeEventListener('resize', measureScrollbar);
+  }, [filteredItems.length]);
+
+  // Persist column config to localStorage
+  useEffect(() => {
+    localStorage.setItem('inventory-visible-columns', JSON.stringify(visibleColumns));
+  }, [visibleColumns]);
+
+  useEffect(() => {
+    localStorage.setItem('inventory-sort-field', sortField);
+  }, [sortField]);
+
+  useEffect(() => {
+    localStorage.setItem('inventory-sort-direction', sortDirection);
+  }, [sortDirection]);
+
+  // Persist custom fields to localStorage
+  useEffect(() => {
+    localStorage.setItem('inventory-custom-fields', JSON.stringify(customFields));
+  }, [customFields]);
+
+  // Custom field handlers
+  const addCustomField = (field: CustomFieldDefinition) => {
+    setCustomFields(prev => [...prev, field]);
+  };
+
+  const deleteCustomField = (key: string) => {
+    setCustomFields(prev => prev.filter(f => f.key !== key));
+    // Also remove from visible columns if present
+    setVisibleColumns(prev => prev.filter(col => col !== key));
+  };
+
+  // Keyboard navigation handler
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Don't handle shortcuts when typing in input fields (except for specific keys)
+    const target = e.target as HTMLElement;
+    const isInInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+    const isInEditMode = itemListRef.current?.isEditing();
+
+    // Ctrl/Cmd + F: Focus search
+    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+      return;
+    }
+
+    // Ctrl/Cmd + Up/Down: Jump to top/bottom of list
+    if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(0);
+      setSelectedIds(new Set());
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(Math.max(0, filteredItems.length - 1));
+      setSelectedIds(new Set());
+      return;
+    }
+
+    // Escape: Blur input, or close panels
+    if (e.key === 'Escape') {
+      // If in any input, just blur it first (exit input mode)
+      if (isInInput) {
+        (target as HTMLInputElement).blur();
+        return;
+      }
+
+      // If confirm modal is open, close it
+      if (confirmModal) {
+        setConfirmModal(null);
+        return;
+      }
+
+      // If bulk edit modal is open, close it first (keep selection)
+      if (showBulkEdit) {
+        setShowBulkEdit(false);
+        return;
+      }
+
+      // If items are selected, clear selection
+      if (selectedIds.size > 0) {
+        setSelectedIds(new Set());
+        return;
+      }
+
+      // If adding item (but not in input), close the form
+      if (isAddingItem) {
+        setIsAddingItem(false);
+        return;
+      }
+
+      // If editing, close edit mode
+      if (isInEditMode) {
+        itemListRef.current?.closeAll();
+        return;
+      }
+
+      // If search has content, clear it
+      if (searchQuery) {
+        setSearchQuery('');
+        return;
+      }
+
+      // Otherwise close any expanded items
+      itemListRef.current?.closeAll();
+      return;
+    }
+
+    // Don't process other shortcuts when in input/edit mode
+    if (isInInput || isInEditMode) return;
+
+    // Navigation: j/k or Arrow Up/Down (with Shift for multi-select)
+    const key = e.key.toLowerCase();
+    if (key === 'j' ||e.key === 'ArrowDown') {
+      e.preventDefault();
+      const newIndex = Math.min(selectedIndex + 1, filteredItems.length - 1);
+      if (e.shiftKey) {
+        // Add both current and new item to selection
+        const currentItem = filteredItems[selectedIndex];
+        const newItem = filteredItems[newIndex];
+        setSelectedIds(prev => {
+          const newSet = new Set(prev);
+          if (currentItem) newSet.add(currentItem.id);
+          if (newItem) newSet.add(newItem.id);
+          return newSet;
+        });
+      } else {
+        // Clear selection when navigating without shift
+        setSelectedIds(new Set());
+      }
+      setSelectedIndex(newIndex);
+      return;
+    }
+
+    if (key === 'k' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const newIndex = Math.max(selectedIndex - 1, 0);
+      if (e.shiftKey) {
+        // Add both current and new item to selection
+        const currentItem = filteredItems[selectedIndex];
+        const newItem = filteredItems[newIndex];
+        setSelectedIds(prev => {
+          const newSet = new Set(prev);
+          if (currentItem) newSet.add(currentItem.id);
+          if (newItem) newSet.add(newItem.id);
+          return newSet;
+        });
+      } else {
+        // Clear selection when navigating without shift
+        setSelectedIds(new Set());
+      }
+      setSelectedIndex(newIndex);
+      return;
+    }
+
+    // Space: Toggle expand details
+    if (e.key === ' ') {
+      e.preventDefault();
+      itemListRef.current?.toggleExpand();
+      return;
+    }
+
+    // e: Edit selected item(s) - bulk edit if multiple selected
+    if (e.key === 'e') {
+      e.preventDefault();
+      const currentItem = filteredItems[selectedIndex];
+      if (selectedIds.size > 0) {
+        // Bulk edit mode - include current item if not already selected
+        if (currentItem && !selectedIds.has(currentItem.id)) {
+          setSelectedIds(prev => new Set([...prev, currentItem.id]));
+        }
+        setShowBulkEdit(true);
+      } else {
+        // Single item edit
+        itemListRef.current?.toggleEdit();
+      }
+      return;
+    }
+
+    // t: Add tags to selected item
+    if (e.key === 't') {
+      e.preventDefault();
+      itemListRef.current?.focusTags();
+      return;
+    }
+
+    // d or Delete: Delete selected item
+    if (e.key === 'd' || e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      setConfirmModal({
+        title: 'Delete Item',
+        message: 'Are you sure you want to delete this item? This action cannot be undone.',
+        confirmText: 'Delete',
+        confirmStyle: 'danger',
+        onConfirm: () => {
+          itemListRef.current?.deleteSelected();
+          setConfirmModal(null);
+        }
+      });
+      return;
+    }
+
+    // a: Toggle add item form (focus name field when opening)
+    if (e.key === 'a') {
+      e.preventDefault();
+      if (isAddingItem) {
+        setIsAddingItem(false);
+      } else {
+        setIsAddingItem(true);
+        setTimeout(() => addItemNameRef.current?.focus(), 0);
+      }
+      return;
+    }
+
+    // c: Clear add item form (with confirmation if has data)
+    if (e.key === 'c') {
+      e.preventDefault();
+      const hasData = newItem.name || newItem.current_location ||
+                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
+      if (hasData) {
+        setConfirmModal({
+          title: 'Clear Form',
+          message: 'Are you sure you want to clear all fields and abandon this item?',
+          confirmText: 'Clear',
+          confirmStyle: 'danger',
+          onConfirm: () => {
+            setNewItem({
+              name: '', quantity: '', weight: '',
+              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
+            });
+            setConfirmModal(null);
+          }
+        });
+      }
+      return;
+    }
+
+    // f: Toggle filters pane
+    if (e.key === 'f') {
+      e.preventDefault();
+      setIsFiltersVisible(prev => !prev);
+      return;
+    }
+
+    // /: Focus search (vim-style)
+    if (e.key === '/') {
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      return;
+    }
+
+    // ?: Show help
+    if (e.key === '?') {
+      e.preventDefault();
+      setShowHelp(true);
+      return;
+    }
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, showBulkEdit, confirmModal]);
+
+  // Attach keyboard listener
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
 
   const fetchItems = async () => {
     try {
@@ -76,29 +518,28 @@ export default function App() {
     }
   };
 
-  const handleAddItem = async (itemData) => {
+  const handleAddItem = async (itemData: Partial<Item>) => {
     try {
-      const newItem = await api.createItem(itemData);
-      setItems([newItem, ...items]);
+      const createdItem = await api.createItem(itemData);
+      setItems([createdItem, ...items]);
     } catch (error) {
       console.error('Error adding item:', error);
     }
   };
 
-  const handleDeleteItem = async (id) => {
+  const handleDeleteItem = async (id: number) => {
     try {
       await api.deleteItem(id);
       setItems(items.filter(item => item.id !== id));
     } catch (error) {
       console.error('Error deleting item:', error);
-      // Handle error (show notification, etc.)
     }
   };
 
-  const handleUpdateItem = async (updatedItem) => {
+  const handleUpdateItem = async (updatedItem: Item) => {
     try {
       const updated = await api.updateItem(updatedItem.id, updatedItem);
-      setItems(items.map(item => item.id === updated.id ? updated : item));
+      setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
     } catch (error) {
       console.error('Error updating item:', error);
     }
@@ -106,15 +547,21 @@ export default function App() {
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await handleAddItem(newItem);
+    const itemToAdd = {
+      ...newItem,
+      quantity: newItem.quantity ? Number(newItem.quantity) : undefined,
+      weight: newItem.weight ? Number(newItem.weight) : undefined
+    };
+    await handleAddItem(itemToAdd);
     setIsAddingItem(false);
     setNewItem({
       name: '',
-      category: '',
+      quantity: '',
+      weight: '',
       current_location: '',
       intended_location: '',
       owner: '',
-      status: '',
+      status: 'Keep',
       notes: ''
     });
   };
@@ -123,49 +570,560 @@ export default function App() {
     setNewItem({ ...newItem, [e.target.name]: e.target.value });
   };
 
+  const handleToggleSelect = (id: number, index: number, ctrlKey: boolean) => {
+    // Always set the clicked item as the current item
+    setSelectedIndex(index);
+
+    if (ctrlKey) {
+      setSelectedIds(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(id)) {
+          newSet.delete(id);
+        } else {
+          newSet.add(id);
+        }
+        return newSet;
+      });
+    }
+  };
+
+  const handleSort = (field: keyof Item) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      // Default to descending for date fields, ascending for others
+      setSortDirection(field === 'created_at' || field === 'updated_at' ? 'desc' : 'asc');
+    }
+  };
+
+  const addColumn = (field: keyof Item) => {
+    if (!visibleColumns.includes(field)) {
+      setVisibleColumns([...visibleColumns, field]);
+    }
+  };
+
+  const removeColumn = (field: keyof Item) => {
+    if (visibleColumns.length > 1) {
+      setVisibleColumns(visibleColumns.filter(col => col !== field));
+      // If we're removing the sort field, reset to first visible column
+      if (sortField === field) {
+        setSortField(visibleColumns.filter(col => col !== field)[0]);
+      }
+    }
+  };
+
+  const handleDragStart = (field: keyof Item) => {
+    setDraggedColumn(field);
+  };
+
+  const handleDragOver = (e: React.DragEvent, targetField: keyof Item) => {
+    e.preventDefault();
+    if (!draggedColumn || draggedColumn === targetField) return;
+
+    const dragIndex = visibleColumns.indexOf(draggedColumn);
+    const targetIndex = visibleColumns.indexOf(targetField);
+
+    if (dragIndex === -1 || targetIndex === -1) return;
+
+    const newColumns = [...visibleColumns];
+    newColumns.splice(dragIndex, 1);
+    newColumns.splice(targetIndex, 0, draggedColumn);
+    setVisibleColumns(newColumns);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedColumn(null);
+  };
+
+  const resetColumns = () => {
+    setVisibleColumns(defaultColumns);
+    setSortField('updated_at');
+    setSortDirection('desc');
+  };
+
+  const handleBulkEdit = async (changes: Partial<Record<keyof Item, { operation: string; value: string | number | string[] }>>) => {
+    const selectedItems = items.filter(item => selectedIds.has(item.id));
+
+    for (const item of selectedItems) {
+      const updatedItem = { ...item };
+
+      for (const [field, config] of Object.entries(changes)) {
+        const key = field as keyof Item;
+
+        switch (config.operation) {
+          case 'set':
+            (updatedItem as Record<string, unknown>)[key] = config.value;
+            break;
+          case 'add':
+            if (key === 'tags') {
+              const currentTags = (updatedItem.tags || []) as string[];
+              const newTags = config.value as string[];
+              (updatedItem as Record<string, unknown>)[key] = [...new Set([...currentTags, ...newTags])];
+            }
+            break;
+          case 'remove':
+            if (key === 'tags') {
+              const currentTags = (updatedItem.tags || []) as string[];
+              const tagsToRemove = config.value as string[];
+              (updatedItem as Record<string, unknown>)[key] = currentTags.filter(t => !tagsToRemove.includes(t));
+            }
+            break;
+          case 'clear':
+            if (key === 'tags') {
+              (updatedItem as Record<string, unknown>)[key] = [];
+            } else {
+              (updatedItem as Record<string, unknown>)[key] = null;
+            }
+            break;
+        }
+      }
+
+      await handleUpdateItem(updatedItem);
+    }
+
+    setShowBulkEdit(false);
+    setSelectedIds(new Set());
+  };
+
+  const exportToCsv = () => {
+    const headers = [
+      'item',
+      'quantity',
+      'category',
+      'tags',
+      'current location',
+      'weight',
+      'owner',
+      'intended location',
+      'notes',
+      'location notes',
+      'status',
+      'created_at'
+    ];
+
+    const escapeField = (field: string | number | undefined | null): string => {
+      if (field === undefined || field === null) return '';
+      const str = String(field);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const rows = filteredItems.map(item => [
+      escapeField(item.name),
+      escapeField(item.quantity),
+      escapeField(item.category),
+      escapeField(item.tags?.join(', ')),
+      escapeField(item.current_location),
+      escapeField(item.weight),
+      escapeField(item.owner),
+      escapeField(item.intended_location),
+      escapeField(item.notes),
+      escapeField(item.location_notes),
+      escapeField(item.status),
+      escapeField(item.created_at)
+    ].join(','));
+
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `inventory-export-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Helper to parse CSV and get item names for duplicate detection
+  const parseCSVLine = (line: string): string[] => {
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
+  const analyzeCSVForDuplicates = async (file: File): Promise<{ totalCount: number; duplicateCount: number; duplicateNames: string[]; newNames: string[] }> => {
+    const text = await file.text();
+    const lines = text.split('\n').filter(line => line.trim());
+    if (lines.length < 2) return { totalCount: 0, duplicateCount: 0, duplicateNames: [], newNames: [] };
+
+    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+    const nameIndex = headers.findIndex(h => h === 'item' || h === 'name');
+    if (nameIndex === -1) return { totalCount: lines.length - 1, duplicateCount: 0, duplicateNames: [], newNames: [] };
+
+    const existingNames = new Set(items.map(item => item.name.trim().toLowerCase()));
+    const duplicateNames: string[] = [];
+    const newNames: string[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const values = parseCSVLine(lines[i]);
+      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
+      const name = values[nameIndex]?.trim();
+      if (name) {
+        if (existingNames.has(name.toLowerCase())) {
+          duplicateNames.push(name);
+        } else {
+          newNames.push(name);
+        }
+      }
+    }
+
+    return {
+      totalCount: lines.length - 1,
+      duplicateCount: duplicateNames.length,
+      duplicateNames,
+      newNames
+    };
+  };
+
+  const importFromCsv = async (file: File, mode: 'add' | 'replace', skipDuplicates: boolean = false) => {
+    // If replace mode, delete all existing items first
+    if (mode === 'replace') {
+      for (const item of items) {
+        try {
+          await api.deleteItem(item.id);
+        } catch (error) {
+          console.error('Error deleting item:', error);
+        }
+      }
+      setItems([]);
+    }
+
+    // Get existing names for duplicate check
+    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.toLowerCase())) : null;
+
+    const text = await file.text();
+    const lines = text.split('\n').filter(line => line.trim());
+    if (lines.length < 2) return; // Need header + at least one data row
+
+    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+
+    // Map known column names to Item fields
+    const knownColumnMap: Record<string, keyof Item> = {
+      'item': 'name',
+      'name': 'name',
+      'quantity': 'quantity',
+      'category': 'category',
+      'tags': 'tags',
+      'current location': 'current_location',
+      'current_location': 'current_location',
+      'location': 'current_location',
+      'weight': 'weight',
+      'owner': 'owner',
+      'intended location': 'intended_location',
+      'intended_location': 'intended_location',
+      'notes': 'notes',
+      'location notes': 'location_notes',
+      'location_notes': 'location_notes',
+      'status': 'status',
+    };
+
+    // Columns to skip (they're set by the server)
+    const skipColumns = ['created_at', 'updated_at', 'id'];
+
+    // Identify unknown columns (for custom fields)
+    const unknownColumns: { index: number; header: string }[] = [];
+    headers.forEach((header, index) => {
+      if (!knownColumnMap[header] && !skipColumns.includes(header)) {
+        unknownColumns.push({ index, header });
+      }
+    });
+
+    // Create custom field definitions for unknown columns
+    const newCustomFields: CustomFieldDefinition[] = [];
+    for (const { header } of unknownColumns) {
+      const key = header.toLowerCase().replace(/\s+/g, '_');
+      // Check if this custom field already exists
+      if (!customFields.some(cf => cf.key === key)) {
+        newCustomFields.push({
+          key,
+          label: header.charAt(0).toUpperCase() + header.slice(1),
+          type: 'text'
+        });
+      }
+    }
+
+    // Add new custom fields
+    if (newCustomFields.length > 0) {
+      setCustomFields(prev => [...prev, ...newCustomFields]);
+    }
+
+    // Parse data rows and create items
+    const createdItems: Item[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const values = parseCSVLine(lines[i]);
+      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
+
+      const itemData: Partial<Item> = {};
+      const customFieldData: Record<string, string | number> = {};
+
+      headers.forEach((header, index) => {
+        const value = values[index] || '';
+
+        if (skipColumns.includes(header)) return;
+
+        const knownField = knownColumnMap[header];
+        if (knownField) {
+          if (knownField === 'tags') {
+            // Parse comma-separated tags
+            itemData.tags = value ? value.split(',').map(t => t.trim()).filter(Boolean) : [];
+          } else if (knownField === 'quantity' || knownField === 'weight') {
+            const num = parseFloat(value);
+            if (!isNaN(num)) {
+              (itemData as Record<string, number>)[knownField] = num;
+            }
+          } else {
+            (itemData as Record<string, string>)[knownField] = value;
+          }
+        } else {
+          // Unknown column -> custom field
+          const key = header.toLowerCase().replace(/\s+/g, '_');
+          if (value) {
+            customFieldData[key] = value;
+          }
+        }
+      });
+
+      // Add custom fields to item data
+      if (Object.keys(customFieldData).length > 0) {
+        itemData.custom_fields = customFieldData;
+      }
+
+      // Only create item if it has a name and passes duplicate check
+      if (itemData.name) {
+        // Skip if duplicate checking is enabled and name already exists
+        if (existingNames && existingNames.has(itemData.name.toLowerCase())) {
+          continue;
+        }
+        try {
+          const createdItem = await api.createItem(itemData);
+          createdItems.push(createdItem);
+        } catch (error) {
+          console.error('Error creating item:', error, itemData);
+        }
+      }
+    }
+
+    // Add created items to state
+    if (createdItems.length > 0) {
+      setItems(prev => [...createdItems, ...prev]);
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPendingImportFile(file);
+    }
+    // Reset file input so same file can be selected again
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleImportModeSelect = async (mode: 'add' | 'replace') => {
+    if (!pendingImportFile) return;
+
+    if (mode === 'replace') {
+      setConfirmModal({
+        title: 'Replace All Items',
+        message: `This will delete all ${items.length} existing items and import the CSV data. This action cannot be undone.`,
+        confirmText: 'Replace All',
+        confirmStyle: 'danger',
+        onConfirm: () => {
+          importFromCsv(pendingImportFile, 'replace');
+          setPendingImportFile(null);
+          setConfirmModal(null);
+        }
+      });
+    } else {
+      // Analyze CSV for duplicates
+      const analysis = await analyzeCSVForDuplicates(pendingImportFile);
+      setImportAddModeInfo({
+        file: pendingImportFile,
+        totalCount: analysis.totalCount,
+        duplicateCount: analysis.duplicateCount,
+        duplicateNames: analysis.duplicateNames,
+        newNames: analysis.newNames
+      });
+      setShowDuplicatesList(false);
+      setShowNewItemsList(false);
+      setPendingImportFile(null);
+    }
+  };
+
+  const handleAddModeSelect = (skipDuplicates: boolean) => {
+    if (!importAddModeInfo) return;
+    importFromCsv(importAddModeInfo.file, 'add', skipDuplicates);
+    setImportAddModeInfo(null);
+    setShowDuplicatesList(false);
+    setShowNewItemsList(false);
+  };
+
   if (loading) return <div className="text-center p-4">Loading...</div>;
   if (error) return <div className="text-center text-red-500 p-4">{error}</div>;
 
   return (
-    <div className="min-h-screen bg-white text-gray-800 p-4">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-screen bg-white text-gray-800 p-4 flex flex-col">
+      <div className="max-w-6xl mx-auto w-full flex flex-col flex-1 min-h-0">
         {/* Header Section */}
-        <div className="mb-4 flex justify-between items-center">
-          <div className="font-medium">
-            Total Items: {items.length}
-          </div>
-          <button
-            onClick={() => setIsFiltersVisible(!isFiltersVisible)}
-            className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
-          >
-            <span>Filters</span>
-            {/* Show number of active filters if any */}
-            {(selectedCategory || selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-              <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
-                {[selectedCategory, selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
-                  .filter(Boolean).length}
+        <div className="mb-4 flex justify-between items-center flex-shrink-0">
+          <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-xl sm:text-2xl text-gray-700">
+            inventory
+          </h1>
+
+          {/* Hidden file input for CSV import */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+
+          {/* Desktop navigation */}
+          <div className="hidden sm:flex items-center gap-4">
+            <button
+              onClick={() => setShowHelp(true)}
+              className="text-gray-600 hover:text-gray-800"
+              title="Keyboard shortcuts (press ?)"
+            >
+              Help
+            </button>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="text-gray-600 hover:text-gray-800"
+            >
+              Import CSV
+            </button>
+            <button
+              onClick={exportToCsv}
+              className="text-gray-600 hover:text-gray-800"
+            >
+              Export CSV
+            </button>
+            <button
+              onClick={() => setIsColumnsVisible(!isColumnsVisible)}
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+            >
+              <span>Columns</span>
+              <span className="bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full text-sm">
+                {visibleColumns.length}
               </span>
-            )}
-          </button>
+            </button>
+            <button
+              onClick={() => setIsFiltersVisible(!isFiltersVisible)}
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
+            >
+              <span>Filters</span>
+              {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+                <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
+                  {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                    .filter(Boolean).length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Mobile hamburger menu */}
+          <div className="sm:hidden relative">
+            <button
+              onClick={() => setShowMobileMenu(!showMobileMenu)}
+              className="p-2 text-gray-600 hover:text-gray-800"
+              title="Menu"
+            >
+              <span className="text-2xl">&#9776;</span>
+            </button>
+          </div>
         </div>
+
+        {/* Mobile menu dropdown */}
+        {showMobileMenu && (
+          <div className="sm:hidden mb-4 p-3 border rounded-lg shadow-sm bg-white flex-shrink-0">
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => {
+                  setShowHelp(true);
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Help
+              </button>
+              <button
+                onClick={() => {
+                  fileInputRef.current?.click();
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Import CSV
+              </button>
+              <button
+                onClick={() => {
+                  exportToCsv();
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Export CSV
+              </button>
+              <button
+                onClick={() => {
+                  setIsFiltersVisible(!isFiltersVisible);
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded flex justify-between items-center"
+              >
+                <span>Filters</span>
+                {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+                  <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-xs">
+                    {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                      .filter(Boolean).length}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setShowCustomFields(true);
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Custom Fields
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Collapsible Filters */}
         {isFiltersVisible && (
-          <div className="mb-4 p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm text-gray-600 mb-1">Category</label>
-                <select 
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
-                >
-                  <option value="">All Categories</option>
-                  {categories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </div>
+          <div className="mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-sm text-gray-600 mb-1">Location</label>
                 <select 
@@ -197,7 +1155,6 @@ export default function App() {
             <div className="flex justify-end">
               <button
                 onClick={() => {
-                  setSelectedCategory('');
                   setSelectedTag('');
                   setSelectedLocation('');
                   setSelectedOwner('');
@@ -212,16 +1169,91 @@ export default function App() {
           </div>
         )}
 
+        {/* Collapsible Columns Config - hidden on mobile */}
+        {isColumnsVisible && (
+          <div className="hidden sm:block mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
+            <div>
+              <label className="block text-sm text-gray-600 mb-2">Visible Columns (drag to reorder)</label>
+              <div className="flex flex-wrap gap-2">
+                {visibleColumns.map(colKey => {
+                  const col = allColumns.find(c => c.key === colKey);
+                  return (
+                    <span
+                      key={colKey}
+                      draggable
+                      onDragStart={() => handleDragStart(colKey)}
+                      onDragOver={(e) => handleDragOver(e, colKey)}
+                      onDragEnd={handleDragEnd}
+                      className={`inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm cursor-move ${
+                        draggedColumn === colKey ? 'opacity-50' : ''
+                      }`}
+                    >
+                      {col?.label || colKey}
+                      {visibleColumns.length > 1 && (
+                        <button
+                          onClick={() => removeColumn(colKey)}
+                          className="text-blue-600 hover:text-blue-800 font-bold ml-1"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm text-gray-600 mb-2">Add Column</label>
+              <div className="flex flex-wrap gap-2">
+                {allColumns
+                  .filter(c => !visibleColumns.includes(c.key) && c.key !== 'id')
+                  .map(col => (
+                    <button
+                      key={col.key}
+                      onClick={() => addColumn(col.key)}
+                      className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm hover:bg-gray-300"
+                    >
+                      + {col.label}
+                    </button>
+                  ))
+                }
+                {allColumns.filter(c => !visibleColumns.includes(c.key) && c.key !== 'id').length === 0 && (
+                  <span className="text-gray-500 text-sm italic">All columns visible</span>
+                )}
+              </div>
+            </div>
+            <div className="flex justify-between items-center">
+              <button
+                onClick={() => setShowCustomFields(true)}
+                className="text-sm text-blue-600 hover:text-blue-800"
+              >
+                + Manage Custom Fields
+              </button>
+              <button
+                onClick={resetColumns}
+                className="text-sm text-gray-600 hover:text-gray-800"
+              >
+                Reset to Default
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Search Bar */}
-        <div className="mb-4">
-          <SearchBar value={searchQuery} onChange={setSearchQuery} />
+        <div className="mb-4 flex-shrink-0">
+          <SearchBar
+            ref={searchInputRef}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={`Search ${items.length} items...`}
+          />
         </div>
 
         {/* Item List */}
-        <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200">
+        <div className="border rounded shadow-sm overflow-hidden divide-y divide-gray-200 flex-1 flex flex-col min-h-0">
           {/* Add New Item Section */}
-          <div>
-            <div 
+          <div className="flex-shrink-0">
+            <div
               className="p-4 bg-white hover:bg-gray-50 flex items-center cursor-pointer"
               onClick={() => setIsAddingItem(!isAddingItem)}
             >
@@ -229,9 +1261,10 @@ export default function App() {
             </div>
 
             {isAddingItem && (
-              <div className="p-4 bg-gray-50">
-                <form onSubmit={handleAddSubmit} className="space-y-4">
+              <div className="p-3 sm:p-4 bg-gray-50">
+                <form onSubmit={handleAddSubmit} className="space-y-3 sm:space-y-4">
                   <input
+                    ref={addItemNameRef}
                     name="name"
                     value={newItem.name}
                     onChange={handleAddChange}
@@ -239,12 +1272,22 @@ export default function App() {
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <input
-                      name="category"
-                      value={newItem.category}
+                      name="quantity"
+                      type="number"
+                      value={newItem.quantity}
                       onChange={handleAddChange}
-                      placeholder="Category"
+                      placeholder="Quantity"
+                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <input
+                      name="weight"
+                      type="number"
+                      step="0.01"
+                      value={newItem.weight}
+                      onChange={handleAddChange}
+                      placeholder="Weight"
                       className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                     <input
@@ -275,7 +1318,6 @@ export default function App() {
                     onChange={handleAddChange}
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    <option value="">Select Status</option>
                     <option value="Keep">Keep</option>
                     <option value="Sell">Sell</option>
                     <option value="Discard">Discard</option>
@@ -291,22 +1333,311 @@ export default function App() {
                     <button type="submit" className="flex-1 p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
                       Add Item
                     </button>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => setIsAddingItem(false)}
                       className="p-2 text-gray-600 hover:text-gray-800"
                     >
                       Cancel
                     </button>
                   </div>
+                  <p className="hidden sm:block text-xs text-gray-400 text-center">
+                    <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">Esc</kbd> to exit field, then <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">a</kbd> to hide (keeps data) or <kbd className="px-1 py-0.5 bg-gray-200 rounded text-gray-600">c</kbd> to clear
+                  </p>
                 </form>
               </div>
             )}
           </div>
 
-          <ItemList items={filteredItems} onDelete={handleDeleteItem} onUpdate={handleUpdateItem} />
+          {/* Column Headers - outside scroll container with scrollbar offset, hidden on mobile */}
+          <div
+            className="p-2 bg-gray-100 border-b hidden sm:flex justify-between items-center"
+            style={{ paddingRight: scrollbarWidth > 0 ? `calc(0.5rem + ${scrollbarWidth}px)` : undefined }}
+          >
+            <div
+              className="grid gap-4 flex-1 min-w-0"
+              style={{
+                gridTemplateColumns: `2fr ${visibleColumns.map(() => '1fr').join(' ')}`
+              }}
+            >
+              {/* Name header (always first, wider, not draggable) */}
+              <div className="flex items-center">
+                <button
+                  onClick={() => handleSort('name')}
+                  className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+                >
+                  Name
+                  {sortField === 'name' && (
+                    <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                  )}
+                </button>
+              </div>
+              {/* Other column headers */}
+              {visibleColumns.map(colKey => {
+                const col = allColumns.find(c => c.key === colKey);
+                return (
+                  <div
+                    key={colKey}
+                    draggable
+                    onDragStart={() => handleDragStart(colKey)}
+                    onDragOver={(e) => handleDragOver(e, colKey)}
+                    onDragEnd={handleDragEnd}
+                    className={`flex items-center cursor-move ${draggedColumn === colKey ? 'opacity-50' : ''}`}
+                  >
+                    <button
+                      onClick={() => handleSort(colKey)}
+                      className="text-xs font-semibold text-gray-500 uppercase text-left hover:text-gray-700 flex items-center gap-1 truncate"
+                    >
+                      {col?.label || colKey}
+                      {sortField === colKey && (
+                        <span>{sortDirection === 'asc' ? '▲' : '▼'}</span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {/* Invisible spacer matching delete button width */}
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 text-sm invisible">Delete</span>
+            </div>
+          </div>
+
+          {/* Scrollable Item List */}
+          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0">
+            {/* Item List */}
+            <div className="divide-y divide-gray-100">
+              <ItemList
+              ref={itemListRef}
+              items={filteredItems}
+              selectedIndex={selectedIndex}
+              selectedIds={selectedIds}
+              visibleColumns={visibleColumns}
+              customFields={customFields}
+              isAddingItem={isAddingItem}
+              onDelete={handleDeleteItem}
+              onUpdate={handleUpdateItem}
+              onToggleSelect={handleToggleSelect}
+            />
+            </div>
+          </div>
         </div>
+
+        {/* Selection indicator */}
+        {selectedIds.size > 0 && (
+          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded flex justify-between items-center flex-shrink-0">
+            <span className="text-green-700">
+              {selectedIds.size} item{selectedIds.size !== 1 ? 's' : ''} selected
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowBulkEdit(true)}
+                className="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-sm"
+              >
+                Edit Selected
+              </button>
+              <button
+                onClick={() => setSelectedIds(new Set())}
+                className="px-3 py-1 text-gray-600 hover:text-gray-800 text-sm"
+              >
+                Clear Selection
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Bulk Edit Modal */}
+      {showBulkEdit && (
+        <BulkEditModal
+          selectedCount={selectedIds.size}
+          onClose={() => setShowBulkEdit(false)}
+          onApply={handleBulkEdit}
+        />
+      )}
+
+      {/* Help Modal */}
+      {showHelp && (
+        <HelpModal onClose={() => setShowHelp(false)} />
+      )}
+
+      {/* Custom Fields Modal */}
+      {showCustomFields && (
+        <CustomFieldsModal
+          customFields={customFields}
+          onAdd={addCustomField}
+          onDelete={deleteCustomField}
+          onClose={() => setShowCustomFields(false)}
+        />
+      )}
+
+      {/* Confirm Modal */}
+      {confirmModal && (
+        <ConfirmModal
+          title={confirmModal.title}
+          message={confirmModal.message}
+          confirmText={confirmModal.confirmText}
+          confirmStyle={confirmModal.confirmStyle}
+          onConfirm={confirmModal.onConfirm}
+          onCancel={() => setConfirmModal(null)}
+        />
+      )}
+
+      {/* Import Mode Modal */}
+      {pendingImportFile && !confirmModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-4 border-b">
+              <h2 className="text-lg font-semibold">Import CSV</h2>
+            </div>
+            <div className="p-4 space-y-4">
+              <p className="text-gray-600">
+                How would you like to import "{pendingImportFile.name}"?
+              </p>
+              <div className="space-y-2">
+                <button
+                  onClick={() => handleImportModeSelect('add')}
+                  className="w-full p-3 text-left border rounded hover:bg-gray-50 flex justify-between items-center"
+                >
+                  <div>
+                    <div className="font-medium">Add to existing items</div>
+                    <div className="text-sm text-gray-500">Import as new items alongside your current {items.length} items</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => handleImportModeSelect('replace')}
+                  className="w-full p-3 text-left border border-red-200 rounded hover:bg-red-50 flex justify-between items-center"
+                >
+                  <div>
+                    <div className="font-medium text-red-600">Replace all items</div>
+                    <div className="text-sm text-gray-500">Delete all existing items and import only the CSV data</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+            <div className="p-4 border-t bg-gray-50">
+              <button
+                onClick={() => setPendingImportFile(null)}
+                className="w-full p-2 text-gray-600 hover:text-gray-800"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Add Mode Modal (duplicate handling) */}
+      {importAddModeInfo && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 max-h-[90vh] flex flex-col">
+            <div className="p-4 border-b flex-shrink-0">
+              <h2 className="text-lg font-semibold">Handle Duplicates</h2>
+            </div>
+            <div className="p-4 space-y-4 overflow-y-auto flex-1">
+              <p className="text-gray-600">
+                Found {importAddModeInfo.totalCount} items in CSV.
+                {importAddModeInfo.duplicateCount > 0 ? (
+                  <span className="block mt-1 text-amber-600">
+                    {importAddModeInfo.duplicateCount} item{importAddModeInfo.duplicateCount !== 1 ? 's have' : ' has'} the same name as existing items.
+                  </span>
+                ) : (
+                  <span className="block mt-1 text-green-600">
+                    No duplicates found.
+                  </span>
+                )}
+              </p>
+              <div className="space-y-2">
+                <button
+                  onClick={() => handleAddModeSelect(false)}
+                  className="w-full p-3 text-left border rounded hover:bg-gray-50"
+                >
+                  <div className="font-medium">Add all items</div>
+                  <div className="text-sm text-gray-500">
+                    Import all {importAddModeInfo.totalCount} items, even if names match existing items
+                  </div>
+                </button>
+                <button
+                  onClick={() => handleAddModeSelect(true)}
+                  className={`w-full p-3 text-left border rounded hover:bg-gray-50 ${
+                    importAddModeInfo.duplicateCount === 0 ? 'opacity-50' : ''
+                  }`}
+                >
+                  <div className="font-medium">Skip duplicates</div>
+                  <div className="text-sm text-gray-500">
+                    {importAddModeInfo.duplicateCount > 0 ? (
+                      <>Import only {importAddModeInfo.totalCount - importAddModeInfo.duplicateCount} new items, skip {importAddModeInfo.duplicateCount} with matching names</>
+                    ) : (
+                      <>All items are new, nothing to skip</>
+                    )}
+                  </div>
+                </button>
+              </div>
+
+              {/* Toggleable item lists */}
+              <div className="space-y-2 pt-2 border-t">
+                {/* Duplicates list */}
+                <div>
+                  <button
+                    onClick={() => setShowDuplicatesList(!showDuplicatesList)}
+                    className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-800"
+                    disabled={importAddModeInfo.duplicateCount === 0}
+                  >
+                    <span className={`transform transition-transform ${showDuplicatesList ? 'rotate-90' : ''}`}>
+                      ▶
+                    </span>
+                    <span className={importAddModeInfo.duplicateCount === 0 ? 'text-gray-400' : ''}>
+                      Matching/duplicate items ({importAddModeInfo.duplicateCount})
+                    </span>
+                  </button>
+                  {showDuplicatesList && importAddModeInfo.duplicateCount > 0 && (
+                    <div className="mt-2 ml-5 p-2 bg-amber-50 border border-amber-200 rounded max-h-32 overflow-y-auto">
+                      <ul className="text-sm text-gray-700 space-y-1">
+                        {importAddModeInfo.duplicateNames.map((name, idx) => (
+                          <li key={idx} className="truncate">{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* New items list */}
+                <div>
+                  <button
+                    onClick={() => setShowNewItemsList(!showNewItemsList)}
+                    className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-800"
+                    disabled={importAddModeInfo.newNames.length === 0}
+                  >
+                    <span className={`transform transition-transform ${showNewItemsList ? 'rotate-90' : ''}`}>
+                      ▶
+                    </span>
+                    <span className={importAddModeInfo.newNames.length === 0 ? 'text-gray-400' : ''}>
+                      New items to import ({importAddModeInfo.newNames.length})
+                    </span>
+                  </button>
+                  {showNewItemsList && importAddModeInfo.newNames.length > 0 && (
+                    <div className="mt-2 ml-5 p-2 bg-green-50 border border-green-200 rounded max-h-32 overflow-y-auto">
+                      <ul className="text-sm text-gray-700 space-y-1">
+                        {importAddModeInfo.newNames.map((name, idx) => (
+                          <li key={idx} className="truncate">{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="p-4 border-t bg-gray-50 flex-shrink-0">
+              <button
+                onClick={() => setImportAddModeInfo(null)}
+                className="w-full p-2 text-gray-600 hover:text-gray-800"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 

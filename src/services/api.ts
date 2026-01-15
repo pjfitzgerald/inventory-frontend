@@ -1,6 +1,26 @@
-interface Item {
-  id?: number;
-  // Add other item properties here
+// Custom field definition stored in localStorage
+export interface CustomFieldDefinition {
+  key: string;        // Internal key (e.g., "serial_number")
+  label: string;      // Display label (e.g., "Serial Number")
+  type: 'text' | 'number' | 'date';
+}
+
+export interface Item {
+  id: number;
+  name: string;
+  quantity?: number;
+  category?: string;
+  tags?: string[];
+  current_location?: string;
+  intended_location?: string;
+  owner?: string;
+  weight?: number;
+  status?: string;
+  notes?: string;
+  location_notes?: string;
+  created_at?: string;
+  updated_at?: string;
+  custom_fields?: Record<string, string | number>;
 }
 
 const API_BASE_URL = 'http://localhost:3000/api/v1';
@@ -29,14 +49,14 @@ export const api = {
     }
   },
 
-  async createItem(itemData: Omit<Item, 'id'>): Promise<Item> {
+  async createItem(itemData: Partial<Omit<Item, 'id'>>): Promise<Item> {
     try {
       const response = await fetch(`${API_BASE_URL}/items`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(itemData),
+        body: JSON.stringify({ item: itemData }),
       });
       if (!response.ok) throw new Error('Network response was not ok');
       return await response.json();
@@ -53,7 +73,7 @@ export const api = {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(itemData),
+        body: JSON.stringify({ item: itemData }),
       });
       if (!response.ok) throw new Error('Network response was not ok');
       return await response.json();
