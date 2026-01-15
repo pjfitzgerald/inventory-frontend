@@ -27,8 +27,10 @@ export default function App() {
     intended_location: '',
     owner: '',
     status: 'Keep',
-    notes: ''
+    notes: '',
+    tags: [] as string[]
   });
+  const [newItemTagInput, setNewItemTagInput] = useState('');
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
   const [isColumnsVisible, setIsColumnsVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -457,7 +459,7 @@ export default function App() {
     if (e.key === 'c') {
       e.preventDefault();
       const hasData = newItem.name || newItem.current_location ||
-                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
+                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight || newItem.tags.length > 0;
       if (hasData) {
         setConfirmModal({
           title: 'Clear Form',
@@ -467,8 +469,9 @@ export default function App() {
           onConfirm: () => {
             setNewItem({
               name: '', quantity: '', weight: '',
-              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
+              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: '', tags: []
             });
+            setNewItemTagInput('');
             setConfirmModal(null);
           }
         });
@@ -550,7 +553,8 @@ export default function App() {
     const itemToAdd = {
       ...newItem,
       quantity: newItem.quantity ? Number(newItem.quantity) : undefined,
-      weight: newItem.weight ? Number(newItem.weight) : undefined
+      weight: newItem.weight ? Number(newItem.weight) : undefined,
+      tags: newItem.tags.length > 0 ? newItem.tags : undefined
     };
     await handleAddItem(itemToAdd);
     setIsAddingItem(false);
@@ -562,8 +566,22 @@ export default function App() {
       intended_location: '',
       owner: '',
       status: 'Keep',
-      notes: ''
+      notes: '',
+      tags: []
     });
+    setNewItemTagInput('');
+  };
+
+  const addNewItemTag = () => {
+    if (!newItemTagInput.trim()) return;
+    if (!newItem.tags.includes(newItemTagInput.trim())) {
+      setNewItem({ ...newItem, tags: [...newItem.tags, newItemTagInput.trim()] });
+    }
+    setNewItemTagInput('');
+  };
+
+  const removeNewItemTag = (tagToRemove: string) => {
+    setNewItem({ ...newItem, tags: newItem.tags.filter(t => t !== tagToRemove) });
   };
 
   const handleAddChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -1329,6 +1347,55 @@ export default function App() {
                     placeholder="Notes"
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
+                  {/* Tags input */}
+                  <div>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={newItemTagInput}
+                        onChange={(e) => setNewItemTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            addNewItemTag();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            (e.target as HTMLInputElement).blur();
+                          }
+                        }}
+                        placeholder="Add tags (press Enter)"
+                        className="flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={addNewItemTag}
+                        className="px-3 py-2 bg-gray-200 hover:bg-gray-300 rounded text-sm"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {newItem.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {newItem.tags.map(tag => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm"
+                          >
+                            {tag}
+                            <button
+                              type="button"
+                              onClick={() => removeNewItemTag(tag)}
+                              className="text-blue-600 hover:text-blue-800 font-bold"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <div className="flex gap-2">
                     <button type="submit" className="flex-1 p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
                       Add Item
