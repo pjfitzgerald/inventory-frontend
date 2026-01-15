@@ -202,7 +202,22 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
             {/* Mobile layout - stacked, visible below sm breakpoint */}
             <div className="sm:hidden">
               <div className="flex justify-between items-start gap-2">
-                <div className="flex-1 min-w-0">
+                <div
+                  className="flex-1 min-w-0"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // On mobile, tapping the content area toggles expansion
+                    onToggleSelect(item.id, index, false);
+                    if (expandedId === item.id) {
+                      setExpandedId(null);
+                      setEditingId(null);
+                    } else {
+                      setExpandedId(item.id);
+                      setEditingId(null);
+                      setEditedItem(item);
+                    }
+                  }}
+                >
                   <div className="font-medium text-base truncate" title={item.name}>
                     {item.name}
                   </div>

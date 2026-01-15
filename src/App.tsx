@@ -36,6 +36,7 @@ export default function App() {
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showCustomFields, setShowCustomFields] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [customFields, setCustomFields] = useState<CustomFieldDefinition[]>(() => {
     const saved = localStorage.getItem('inventory-custom-fields');
     if (saved) {
@@ -735,50 +736,106 @@ export default function App() {
           <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-xl sm:text-2xl text-gray-700">
             inventory
           </h1>
-          <div className="flex items-center gap-2 sm:gap-4">
-            {/* Help and Export - hidden on mobile */}
+
+          {/* Desktop navigation */}
+          <div className="hidden sm:flex items-center gap-4">
             <button
               onClick={() => setShowHelp(true)}
-              className="hidden sm:block text-gray-600 hover:text-gray-800"
+              className="text-gray-600 hover:text-gray-800"
               title="Keyboard shortcuts (press ?)"
             >
               Help
             </button>
             <button
               onClick={exportToCsv}
-              className="hidden sm:block text-gray-600 hover:text-gray-800"
+              className="text-gray-600 hover:text-gray-800"
             >
               Export CSV
             </button>
-            {/* Columns - icon only on mobile */}
             <button
               onClick={() => setIsColumnsVisible(!isColumnsVisible)}
-              className="flex items-center gap-1 sm:gap-2 text-gray-600 hover:text-gray-800"
-              title="Columns"
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
             >
-              <span className="hidden sm:inline">Columns</span>
-              <span className="sm:hidden text-lg">&#9776;</span>
-              <span className="bg-gray-200 text-gray-600 px-1.5 sm:px-2 py-0.5 rounded-full text-xs sm:text-sm">
+              <span>Columns</span>
+              <span className="bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full text-sm">
                 {visibleColumns.length}
               </span>
             </button>
-            {/* Filters */}
             <button
               onClick={() => setIsFiltersVisible(!isFiltersVisible)}
-              className="flex items-center gap-1 sm:gap-2 text-gray-600 hover:text-gray-800"
-              title="Filters"
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800"
             >
-              <span className="hidden sm:inline">Filters</span>
-              <span className="sm:hidden text-lg">&#9881;</span>
+              <span>Filters</span>
               {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                <span className="bg-blue-500 text-white px-1.5 sm:px-2 py-0.5 rounded-full text-xs sm:text-sm">
+                <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
                   {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                     .filter(Boolean).length}
                 </span>
               )}
             </button>
           </div>
+
+          {/* Mobile hamburger menu */}
+          <div className="sm:hidden relative">
+            <button
+              onClick={() => setShowMobileMenu(!showMobileMenu)}
+              className="p-2 text-gray-600 hover:text-gray-800"
+              title="Menu"
+            >
+              <span className="text-2xl">&#9776;</span>
+            </button>
+          </div>
         </div>
+
+        {/* Mobile menu dropdown */}
+        {showMobileMenu && (
+          <div className="sm:hidden mb-4 p-3 border rounded-lg shadow-sm bg-white flex-shrink-0">
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => {
+                  setShowHelp(true);
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Help
+              </button>
+              <button
+                onClick={() => {
+                  exportToCsv();
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Export CSV
+              </button>
+              <button
+                onClick={() => {
+                  setIsFiltersVisible(!isFiltersVisible);
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded flex justify-between items-center"
+              >
+                <span>Filters</span>
+                {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+                  <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-xs">
+                    {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                      .filter(Boolean).length}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => {
+                  setShowCustomFields(true);
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded"
+              >
+                Custom Fields
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Collapsible Filters */}
         {isFiltersVisible && (
@@ -829,9 +886,9 @@ export default function App() {
           </div>
         )}
 
-        {/* Collapsible Columns Config */}
+        {/* Collapsible Columns Config - hidden on mobile */}
         {isColumnsVisible && (
-          <div className="mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
+          <div className="hidden sm:block mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 flex-shrink-0">
             <div>
               <label className="block text-sm text-gray-600 mb-2">Visible Columns (drag to reorder)</label>
               <div className="flex flex-wrap gap-2">

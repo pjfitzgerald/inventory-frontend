@@ -61,15 +61,18 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div className="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
-          <h2 className="text-lg font-semibold">Keyboard Shortcuts & Features</h2>
+          <h2 className="text-lg font-semibold">
+            <span className="hidden sm:inline">Keyboard Shortcuts & Features</span>
+            <span className="sm:hidden">Features</span>
+          </h2>
           <button onClick={onClose} className="text-gray-500 hover:text-gray-700 text-xl">
             &times;
           </button>
         </div>
 
         <div className="p-4 space-y-6">
-          {/* Keyboard Shortcuts */}
-          <div>
+          {/* Keyboard Shortcuts - hidden on mobile */}
+          <div className="hidden sm:block">
             <h3 className="font-semibold text-gray-700 mb-3">Keyboard Shortcuts</h3>
             <div className="grid gap-2">
               {shortcuts.map(({ key, description }) => (
