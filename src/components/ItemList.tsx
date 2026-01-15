@@ -197,6 +197,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
             onClick={(e) => {
               // Click to select, Ctrl/Cmd+click for multi-select
               onToggleSelect(item.id, index, e.ctrlKey || e.metaKey);
+              // Toggle expansion on regular click (not Ctrl/Cmd+click)
+              if (!e.ctrlKey && !e.metaKey) {
+                if (expandedId === item.id) {
+                  setExpandedId(null);
+                  setEditingId(null);
+                } else {
+                  setExpandedId(item.id);
+                  setEditingId(null);
+                  setEditedItem(item);
+                }
+              }
             }}
           >
             {/* Mobile layout - stacked, visible below sm breakpoint */}
