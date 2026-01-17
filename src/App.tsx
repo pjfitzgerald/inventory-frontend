@@ -35,6 +35,7 @@ export default function App() {
   const [isColumnsVisible, setIsColumnsVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showCustomFields, setShowCustomFields] = useState(false);
@@ -291,12 +292,14 @@ export default function App() {
       e.preventDefault();
       setSelectedIndex(0);
       setSelectedIds(new Set());
+      setSelectionAnchor(null);
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex(Math.max(0, filteredItems.length - 1));
       setSelectedIds(new Set());
+      setSelectionAnchor(null);
       return;
     }
 
@@ -323,6 +326,7 @@ export default function App() {
       // If items are selected, clear selection
       if (selectedIds.size > 0) {
         setSelectedIds(new Set());
+        setSelectionAnchor(null);
         return;
       }
 
@@ -376,18 +380,39 @@ export default function App() {
       e.preventDefault();
       const newIndex = Math.min(selectedIndex + 1, filteredItems.length - 1);
       if (e.shiftKey) {
-        // Add both current and new item to selection
         const currentItem = filteredItems[selectedIndex];
         const newItem = filteredItems[newIndex];
+
+        // Set anchor if not already set
+        const anchor = selectionAnchor ?? selectedIndex;
+        if (selectionAnchor === null) {
+          setSelectionAnchor(selectedIndex);
+        }
+
         setSelectedIds(prev => {
           const newSet = new Set(prev);
-          if (currentItem) newSet.add(currentItem.id);
-          if (newItem) newSet.add(newItem.id);
+          // Always keep anchor selected
+          const anchorItem = filteredItems[anchor];
+          if (anchorItem) newSet.add(anchorItem.id);
+
+          // Moving down (away from anchor if anchor is above, toward if anchor is below)
+          if (selectedIndex >= anchor) {
+            // Moving away from anchor - add items
+            if (currentItem) newSet.add(currentItem.id);
+            if (newItem) newSet.add(newItem.id);
+          } else {
+            // Moving toward anchor - remove the item we're leaving
+            if (currentItem && selectedIndex !== anchor) {
+              newSet.delete(currentItem.id);
+            }
+            if (newItem) newSet.add(newItem.id);
+          }
           return newSet;
         });
       } else {
-        // Clear selection when navigating without shift
+        // Clear selection and anchor when navigating without shift
         setSelectedIds(new Set());
+        setSelectionAnchor(null);
       }
       setSelectedIndex(newIndex);
       return;
@@ -397,18 +422,39 @@ export default function App() {
       e.preventDefault();
       const newIndex = Math.max(selectedIndex - 1, 0);
       if (e.shiftKey) {
-        // Add both current and new item to selection
         const currentItem = filteredItems[selectedIndex];
         const newItem = filteredItems[newIndex];
+
+        // Set anchor if not already set
+        const anchor = selectionAnchor ?? selectedIndex;
+        if (selectionAnchor === null) {
+          setSelectionAnchor(selectedIndex);
+        }
+
         setSelectedIds(prev => {
           const newSet = new Set(prev);
-          if (currentItem) newSet.add(currentItem.id);
-          if (newItem) newSet.add(newItem.id);
+          // Always keep anchor selected
+          const anchorItem = filteredItems[anchor];
+          if (anchorItem) newSet.add(anchorItem.id);
+
+          // Moving up (away from anchor if anchor is below, toward if anchor is above)
+          if (selectedIndex <= anchor) {
+            // Moving away from anchor - add items
+            if (currentItem) newSet.add(currentItem.id);
+            if (newItem) newSet.add(newItem.id);
+          } else {
+            // Moving toward anchor - remove the item we're leaving
+            if (currentItem && selectedIndex !== anchor) {
+              newSet.delete(currentItem.id);
+            }
+            if (newItem) newSet.add(newItem.id);
+          }
           return newSet;
         });
       } else {
-        // Clear selection when navigating without shift
+        // Clear selection and anchor when navigating without shift
         setSelectedIds(new Set());
+        setSelectionAnchor(null);
       }
       setSelectedIndex(newIndex);
       return;
@@ -517,7 +563,7 @@ export default function App() {
       setShowHelp(true);
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, showBulkEdit, confirmModal]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, showBulkEdit, confirmModal]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -720,6 +766,7 @@ export default function App() {
 
     setShowBulkEdit(false);
     setSelectedIds(new Set());
+    setSelectionAnchor(null);
   };
 
   const exportToCsv = () => {
@@ -1526,7 +1573,10 @@ export default function App() {
                 Edit Selected
               </button>
               <button
-                onClick={() => setSelectedIds(new Set())}
+                onClick={() => {
+                  setSelectedIds(new Set());
+                  setSelectionAnchor(null);
+                }}
                 className="px-3 py-1 text-gray-600 hover:text-gray-800 text-sm"
               >
                 Clear Selection
