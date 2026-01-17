@@ -663,9 +663,15 @@ export default function App() {
           newSet.delete(id);
         } else {
           newSet.add(id);
+          // When adding an item via Cmd+click, set it as the new anchor
+          // for subsequent shift+navigation
+          setSelectionAnchor(index);
         }
         return newSet;
       });
+    } else {
+      // Regular click (no Ctrl) - clear anchor since selection is cleared
+      setSelectionAnchor(null);
     }
   };
 
