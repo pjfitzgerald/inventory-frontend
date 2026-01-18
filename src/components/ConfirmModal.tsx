@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 
 interface ConfirmModalProps {
   title: string;
@@ -19,6 +19,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   onCancel
 }) => {
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    // Focus the cancel button when modal opens
+    cancelButtonRef.current?.focus();
+  }, []);
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
@@ -30,17 +37,18 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
         <div className="p-4 border-t bg-gray-50 flex justify-end gap-3">
           <button
+            ref={cancelButtonRef}
             onClick={onCancel}
-            className="px-4 py-2 text-gray-600 hover:text-gray-800 rounded"
+            className="px-4 py-2 text-gray-600 hover:text-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-300"
           >
             {cancelText}
           </button>
           <button
             onClick={onConfirm}
-            className={`px-4 py-2 rounded text-white ${
+            className={`px-4 py-2 rounded text-white focus:outline-none focus:ring-2 focus:ring-offset-2 ${
               confirmStyle === 'danger'
-                ? 'bg-red-500 hover:bg-red-600'
-                : 'bg-blue-500 hover:bg-blue-600'
+                ? 'bg-red-500 hover:bg-red-600 focus:ring-red-500'
+                : 'bg-blue-500 hover:bg-blue-600 focus:ring-blue-500'
             }`}
           >
             {confirmText}

@@ -20,6 +20,7 @@ export interface ItemListHandle {
   deleteSelected: () => void;
   isEditing: () => boolean;
   closeAll: () => void;
+  saveEdit: () => void;
 }
 
 // Helper to format cell values (handles both built-in and custom fields)
@@ -109,6 +110,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
     closeAll: () => {
       setExpandedId(null);
       setEditingId(null);
+    },
+    saveEdit: () => {
+      if (editedItem) {
+        onUpdate(editedItem);
+        setEditingId(null);
+        setTagInput('');
+      }
     }
   }));
 
@@ -197,6 +205,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
             onClick={(e) => {
               // Click to select, Ctrl/Cmd+click for multi-select
               onToggleSelect(item.id, index, e.ctrlKey || e.metaKey);
+              // Toggle expansion on regular click (not Ctrl/Cmd+click)
+              if (!e.ctrlKey && !e.metaKey) {
+                if (expandedId === item.id) {
+                  setExpandedId(null);
+                  setEditingId(null);
+                } else {
+                  setExpandedId(item.id);
+                  setEditingId(null);
+                  setEditedItem(item);
+                }
+              }
             }}
           >
             {/* Mobile layout - stacked, visible below sm breakpoint */}
@@ -319,7 +338,10 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
           {expandedId === item.id && (
             <div className="p-3 sm:p-4 bg-gray-50">
               {editingId === item.id && editedItem ? (
-                <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
+                <form
+                  onSubmit={handleSubmit}
+                  className="space-y-3 sm:space-y-4"
+                >
                   <div>
                     <label className="block text-sm text-gray-600 mb-1">Name</label>
                     <input

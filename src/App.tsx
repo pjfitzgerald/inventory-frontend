@@ -27,12 +27,15 @@ export default function App() {
     intended_location: '',
     owner: '',
     status: 'Keep',
-    notes: ''
+    notes: '',
+    tags: [] as string[]
   });
+  const [newItemTagInput, setNewItemTagInput] = useState('');
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
   const [isColumnsVisible, setIsColumnsVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showCustomFields, setShowCustomFields] = useState(false);
@@ -289,12 +292,14 @@ export default function App() {
       e.preventDefault();
       setSelectedIndex(0);
       setSelectedIds(new Set());
+      setSelectionAnchor(null);
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex(Math.max(0, filteredItems.length - 1));
       setSelectedIds(new Set());
+      setSelectionAnchor(null);
       return;
     }
 
@@ -321,6 +326,7 @@ export default function App() {
       // If items are selected, clear selection
       if (selectedIds.size > 0) {
         setSelectedIds(new Set());
+        setSelectionAnchor(null);
         return;
       }
 
@@ -347,6 +353,24 @@ export default function App() {
       return;
     }
 
+    // Enter: Save when in add/edit mode but not in an input field
+    if (e.key === 'Enter' && !isInInput) {
+      if (isAddingItem) {
+        e.preventDefault();
+        // Trigger form submission programmatically
+        const form = document.querySelector('form[data-add-item-form]') as HTMLFormElement;
+        if (form) {
+          form.requestSubmit();
+        }
+        return;
+      }
+      if (isInEditMode) {
+        e.preventDefault();
+        itemListRef.current?.saveEdit();
+        return;
+      }
+    }
+
     // Don't process other shortcuts when in input/edit mode
     if (isInInput || isInEditMode) return;
 
@@ -356,18 +380,39 @@ export default function App() {
       e.preventDefault();
       const newIndex = Math.min(selectedIndex + 1, filteredItems.length - 1);
       if (e.shiftKey) {
-        // Add both current and new item to selection
         const currentItem = filteredItems[selectedIndex];
         const newItem = filteredItems[newIndex];
+
+        // Set anchor if not already set
+        const anchor = selectionAnchor ?? selectedIndex;
+        if (selectionAnchor === null) {
+          setSelectionAnchor(selectedIndex);
+        }
+
         setSelectedIds(prev => {
           const newSet = new Set(prev);
-          if (currentItem) newSet.add(currentItem.id);
-          if (newItem) newSet.add(newItem.id);
+          // Always keep anchor selected
+          const anchorItem = filteredItems[anchor];
+          if (anchorItem) newSet.add(anchorItem.id);
+
+          // Moving down (away from anchor if anchor is above, toward if anchor is below)
+          if (selectedIndex >= anchor) {
+            // Moving away from anchor - add items
+            if (currentItem) newSet.add(currentItem.id);
+            if (newItem) newSet.add(newItem.id);
+          } else {
+            // Moving toward anchor - remove the item we're leaving
+            if (currentItem && selectedIndex !== anchor) {
+              newSet.delete(currentItem.id);
+            }
+            if (newItem) newSet.add(newItem.id);
+          }
           return newSet;
         });
       } else {
-        // Clear selection when navigating without shift
+        // Clear selection and anchor when navigating without shift
         setSelectedIds(new Set());
+        setSelectionAnchor(null);
       }
       setSelectedIndex(newIndex);
       return;
@@ -377,18 +422,39 @@ export default function App() {
       e.preventDefault();
       const newIndex = Math.max(selectedIndex - 1, 0);
       if (e.shiftKey) {
-        // Add both current and new item to selection
         const currentItem = filteredItems[selectedIndex];
         const newItem = filteredItems[newIndex];
+
+        // Set anchor if not already set
+        const anchor = selectionAnchor ?? selectedIndex;
+        if (selectionAnchor === null) {
+          setSelectionAnchor(selectedIndex);
+        }
+
         setSelectedIds(prev => {
           const newSet = new Set(prev);
-          if (currentItem) newSet.add(currentItem.id);
-          if (newItem) newSet.add(newItem.id);
+          // Always keep anchor selected
+          const anchorItem = filteredItems[anchor];
+          if (anchorItem) newSet.add(anchorItem.id);
+
+          // Moving up (away from anchor if anchor is below, toward if anchor is above)
+          if (selectedIndex <= anchor) {
+            // Moving away from anchor - add items
+            if (currentItem) newSet.add(currentItem.id);
+            if (newItem) newSet.add(newItem.id);
+          } else {
+            // Moving toward anchor - remove the item we're leaving
+            if (currentItem && selectedIndex !== anchor) {
+              newSet.delete(currentItem.id);
+            }
+            if (newItem) newSet.add(newItem.id);
+          }
           return newSet;
         });
       } else {
-        // Clear selection when navigating without shift
+        // Clear selection and anchor when navigating without shift
         setSelectedIds(new Set());
+        setSelectionAnchor(null);
       }
       setSelectedIndex(newIndex);
       return;
@@ -457,7 +523,7 @@ export default function App() {
     if (e.key === 'c') {
       e.preventDefault();
       const hasData = newItem.name || newItem.current_location ||
-                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight;
+                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight || newItem.tags.length > 0;
       if (hasData) {
         setConfirmModal({
           title: 'Clear Form',
@@ -467,8 +533,9 @@ export default function App() {
           onConfirm: () => {
             setNewItem({
               name: '', quantity: '', weight: '',
-              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: ''
+              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: '', tags: []
             });
+            setNewItemTagInput('');
             setConfirmModal(null);
           }
         });
@@ -496,7 +563,7 @@ export default function App() {
       setShowHelp(true);
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, showBulkEdit, confirmModal]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, showBulkEdit, confirmModal]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -550,7 +617,8 @@ export default function App() {
     const itemToAdd = {
       ...newItem,
       quantity: newItem.quantity ? Number(newItem.quantity) : undefined,
-      weight: newItem.weight ? Number(newItem.weight) : undefined
+      weight: newItem.weight ? Number(newItem.weight) : undefined,
+      tags: newItem.tags.length > 0 ? newItem.tags : undefined
     };
     await handleAddItem(itemToAdd);
     setIsAddingItem(false);
@@ -562,8 +630,22 @@ export default function App() {
       intended_location: '',
       owner: '',
       status: 'Keep',
-      notes: ''
+      notes: '',
+      tags: []
     });
+    setNewItemTagInput('');
+  };
+
+  const addNewItemTag = () => {
+    if (!newItemTagInput.trim()) return;
+    if (!newItem.tags.includes(newItemTagInput.trim())) {
+      setNewItem({ ...newItem, tags: [...newItem.tags, newItemTagInput.trim()] });
+    }
+    setNewItemTagInput('');
+  };
+
+  const removeNewItemTag = (tagToRemove: string) => {
+    setNewItem({ ...newItem, tags: newItem.tags.filter(t => t !== tagToRemove) });
   };
 
   const handleAddChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -581,9 +663,15 @@ export default function App() {
           newSet.delete(id);
         } else {
           newSet.add(id);
+          // When adding an item via Cmd+click, set it as the new anchor
+          // for subsequent shift+navigation
+          setSelectionAnchor(index);
         }
         return newSet;
       });
+    } else {
+      // Regular click (no Ctrl) - clear anchor since selection is cleared
+      setSelectionAnchor(null);
     }
   };
 
@@ -684,6 +772,7 @@ export default function App() {
 
     setShowBulkEdit(false);
     setSelectedIds(new Set());
+    setSelectionAnchor(null);
   };
 
   const exportToCsv = () => {
@@ -1262,7 +1351,11 @@ export default function App() {
 
             {isAddingItem && (
               <div className="p-3 sm:p-4 bg-gray-50">
-                <form onSubmit={handleAddSubmit} className="space-y-3 sm:space-y-4">
+                <form
+                  data-add-item-form
+                  onSubmit={handleAddSubmit}
+                  className="space-y-3 sm:space-y-4"
+                >
                   <input
                     ref={addItemNameRef}
                     name="name"
@@ -1329,6 +1422,55 @@ export default function App() {
                     placeholder="Notes"
                     className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
+                  {/* Tags input */}
+                  <div>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={newItemTagInput}
+                        onChange={(e) => setNewItemTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            addNewItemTag();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            (e.target as HTMLInputElement).blur();
+                          }
+                        }}
+                        placeholder="Add tags (press Enter)"
+                        className="flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={addNewItemTag}
+                        className="px-3 py-2 bg-gray-200 hover:bg-gray-300 rounded text-sm"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {newItem.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {newItem.tags.map(tag => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm"
+                          >
+                            {tag}
+                            <button
+                              type="button"
+                              onClick={() => removeNewItemTag(tag)}
+                              className="text-blue-600 hover:text-blue-800 font-bold"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <div className="flex gap-2">
                     <button type="submit" className="flex-1 p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
                       Add Item
@@ -1437,7 +1579,10 @@ export default function App() {
                 Edit Selected
               </button>
               <button
-                onClick={() => setSelectedIds(new Set())}
+                onClick={() => {
+                  setSelectedIds(new Set());
+                  setSelectionAnchor(null);
+                }}
                 className="px-3 py-1 text-gray-600 hover:text-gray-800 text-sm"
               >
                 Clear Selection
