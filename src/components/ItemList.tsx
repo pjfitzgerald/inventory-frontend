@@ -19,6 +19,7 @@ export interface ItemListHandle {
   focusTags: () => void;
   deleteSelected: () => void;
   isEditing: () => boolean;
+  isExpanded: () => boolean;
   closeAll: () => void;
   saveEdit: () => void;
 }
@@ -107,6 +108,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       }
     },
     isEditing: () => editingId !== null,
+    isExpanded: () => expandedId !== null,
     closeAll: () => {
       setExpandedId(null);
       setEditingId(null);

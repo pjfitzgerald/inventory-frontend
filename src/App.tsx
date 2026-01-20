@@ -36,6 +36,7 @@ export default function App() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
+  const [expandedFromSearch, setExpandedFromSearch] = useState(false);
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showCustomFields, setShowCustomFields] = useState(false);
@@ -342,6 +343,13 @@ export default function App() {
         return;
       }
 
+      // If expanded from search, re-focus search box
+      if (expandedFromSearch && itemListRef.current?.isExpanded()) {
+        searchInputRef.current?.focus();
+        setExpandedFromSearch(false);
+        return;
+      }
+
       // If search has content, clear it
       if (searchQuery) {
         setSearchQuery('');
@@ -563,7 +571,7 @@ export default function App() {
       setShowHelp(true);
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, showBulkEdit, confirmModal]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, expandedFromSearch, showBulkEdit, confirmModal]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -1335,6 +1343,14 @@ export default function App() {
             value={searchQuery}
             onChange={setSearchQuery}
             placeholder={`Search ${items.length} items...`}
+            onEnter={() => {
+              // Expand the first item and blur search
+              if (filteredItems.length > 0) {
+                itemListRef.current?.toggleExpand();
+                setExpandedFromSearch(true);
+                searchInputRef.current?.blur();
+              }
+            }}
           />
         </div>
 
