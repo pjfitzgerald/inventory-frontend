@@ -8,6 +8,7 @@ interface ItemListProps {
   visibleColumns: (keyof Item | string)[];
   customFields: CustomFieldDefinition[];
   isAddingItem?: boolean;
+  darkMode?: boolean;
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
   onToggleSelect: (id: number, index: number, ctrlKey: boolean) => void;
@@ -52,7 +53,7 @@ const formatCellValue = (item: Item, field: keyof Item | string, customFields: C
 };
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -193,16 +194,24 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
   return (
     <>
       {items.map((item, index) => (
-        <div key={item.id} id={`item-${item.id}`} className="divide-y divide-gray-100">
+        <div key={item.id} id={`item-${item.id}`} className={`divide-y ${darkMode ? 'divide-sepia-800' : 'divide-gray-100'}`}>
           <div
             className={`p-2 cursor-pointer transition-colors ${
               index === selectedIndex
                 ? isAddingItem
-                  ? 'bg-gray-50 border-l-4 border-gray-300'
-                  : 'bg-blue-50 border-l-4 border-blue-500'
+                  ? darkMode
+                    ? 'bg-sepia-800 border-l-4 border-sepia-600'
+                    : 'bg-gray-50 border-l-4 border-gray-300'
+                  : darkMode
+                    ? 'bg-sepia-800 border-l-4 border-sepia-500'
+                    : 'bg-blue-50 border-l-4 border-blue-500'
                 : selectedIds.has(item.id)
-                  ? 'bg-green-50 border-l-4 border-green-500'
-                  : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
+                  ? darkMode
+                    ? 'bg-sepia-700 border-l-4 border-sepia-400'
+                    : 'bg-green-50 border-l-4 border-green-500'
+                  : darkMode
+                    ? 'bg-sepia-900 hover:bg-sepia-800 border-l-4 border-transparent'
+                    : 'bg-white hover:bg-gray-50 border-l-4 border-transparent'
             }`}
             onClick={(e) => {
               // Click to select, Ctrl/Cmd+click for multi-select
@@ -239,12 +248,12 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     }
                   }}
                 >
-                  <div className="font-medium text-base truncate" title={item.name}>
+                  <div className={`font-medium text-base truncate ${darkMode ? 'text-sepia-100' : ''}`} title={item.name}>
                     {item.name}
                   </div>
                   {item.current_location && (
-                    <div className="text-sm text-gray-500 truncate">
-                      <span className="text-gray-400">Location:</span> {item.current_location}
+                    <div className={`text-sm truncate ${darkMode ? 'text-sepia-400' : 'text-gray-500'}`}>
+                      <span className={darkMode ? 'text-sepia-500' : 'text-gray-400'}>Location:</span> {item.current_location}
                     </div>
                   )}
                   {item.tags && item.tags.length > 0 && (
@@ -252,13 +261,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       {item.tags.slice(0, 3).map(tag => (
                         <span
                           key={tag}
-                          className="px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded text-xs"
+                          className={`px-1.5 py-0.5 rounded text-xs ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
                         >
                           {tag}
                         </span>
                       ))}
                       {item.tags.length > 3 && (
-                        <span className="text-xs text-gray-400">+{item.tags.length - 3}</span>
+                        <span className={`text-xs ${darkMode ? 'text-sepia-500' : 'text-gray-400'}`}>+{item.tags.length - 3}</span>
                       )}
                     </div>
                   )}
@@ -267,7 +276,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   {expandedId === item.id && (
                     <button
                       onClick={(e) => handleEdit(item, e)}
-                      className="px-2 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                      className={`px-2 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-500 hover:text-blue-600'}`}
                     >
                       {editingId === item.id ? 'Cancel' : 'Edit'}
                     </button>
@@ -295,7 +304,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
               >
                 {/* Name column (always first, wider) */}
                 <span
-                  className="truncate font-medium"
+                  className={`truncate font-medium ${darkMode ? 'text-sepia-100' : ''}`}
                   title={item.name}
                 >
                   {item.name}
@@ -306,7 +315,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   return (
                     <span
                       key={col}
-                      className="truncate text-gray-500 text-sm"
+                      className={`truncate text-sm ${darkMode ? 'text-sepia-400' : 'text-gray-500'}`}
                       title={value !== '—' ? value : undefined}
                     >
                       {value}
@@ -318,7 +327,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                 {expandedId === item.id && (
                   <button
                     onClick={(e) => handleEdit(item, e)}
-                    className="px-3 py-1 text-blue-500 hover:text-blue-600 text-sm"
+                    className={`px-3 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-500 hover:text-blue-600'}`}
                   >
                     {editingId === item.id ? 'Cancel' : 'Edit'}
                   </button>
@@ -338,78 +347,78 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
 
           {/* Expanded Details Section */}
           {expandedId === item.id && (
-            <div className="p-3 sm:p-4 bg-gray-50">
+            <div className={`p-3 sm:p-4 ${darkMode ? 'bg-sepia-800' : 'bg-gray-50'}`}>
               {editingId === item.id && editedItem ? (
                 <form
                   onSubmit={handleSubmit}
                   className="space-y-3 sm:space-y-4"
                 >
                   <div>
-                    <label className="block text-sm text-gray-600 mb-1">Name</label>
+                    <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Name</label>
                     <input
                       ref={editNameRef}
                       name="name"
                       value={editedItem.name}
                       onChange={handleChange}
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Quantity</label>
+                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Quantity</label>
                       <input
                         name="quantity"
                         type="number"
                         value={editedItem.quantity || ''}
                         onChange={handleChange}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Weight</label>
+                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Weight</label>
                       <input
                         name="weight"
                         type="number"
                         step="0.01"
                         value={editedItem.weight || ''}
                         onChange={handleChange}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Current Location</label>
+                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Current Location</label>
                       <input
                         name="current_location"
                         value={editedItem.current_location || ''}
                         onChange={handleChange}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Intended Location</label>
+                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Intended Location</label>
                       <input
                         name="intended_location"
                         value={editedItem.intended_location || ''}
                         onChange={handleChange}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Owner</label>
+                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Owner</label>
                       <input
                         name="owner"
                         value={editedItem.owner || ''}
                         onChange={handleChange}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Status</label>
+                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Status</label>
                       <select
                         name="status"
                         value={editedItem.status || 'Keep'}
                         onChange={handleChange}
-                        className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       >
                         <option value="Keep">Keep</option>
                         <option value="Sell">Sell</option>
@@ -418,17 +427,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm text-gray-600 mb-1">Notes</label>
+                    <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Notes</label>
                     <input
                       name="notes"
                       value={editedItem.notes || ''}
                       onChange={handleChange}
-                      className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                     />
                   </div>
                   {/* Tags with chip UI */}
                   <div>
-                    <label className="block text-sm text-gray-600 mb-1">Tags</label>
+                    <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Tags</label>
                     <div className="flex gap-2 mb-2">
                       <input
                         ref={tagInputRef}
@@ -442,12 +451,12 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                           }
                         }}
                         placeholder="Add tag..."
-                        className="flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                       />
                       <button
                         type="button"
                         onClick={addTag}
-                        className="px-3 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+                        className={`px-3 py-2 rounded ${darkMode ? 'bg-sepia-700 text-sepia-200 hover:bg-sepia-600' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
                       >
                         Add
                       </button>
@@ -457,13 +466,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         {(editedItem.tags || []).map(tag => (
                           <span
                             key={tag}
-                            className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
                           >
                             {tag}
                             <button
                               type="button"
                               onClick={() => removeTag(tag)}
-                              className="text-blue-600 hover:text-blue-800 font-bold"
+                              className={`font-bold ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-600 hover:text-blue-800'}`}
                             >
                               &times;
                             </button>
@@ -474,12 +483,12 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   </div>
                   {/* Custom Fields */}
                   {customFields.length > 0 && (
-                    <div className="space-y-2 pt-2 border-t border-gray-200">
-                      <label className="block text-sm text-gray-600">Custom Fields</label>
+                    <div className={`space-y-2 pt-2 border-t ${darkMode ? 'border-sepia-700' : 'border-gray-200'}`}>
+                      <label className={`block text-sm ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Custom Fields</label>
                       <div className="grid grid-cols-2 gap-4">
                         {customFields.map(cf => (
                           <div key={cf.key}>
-                            <label className="block text-xs text-gray-500 mb-1">{cf.label}</label>
+                            <label className={`block text-xs mb-1 ${darkMode ? 'text-sepia-500' : 'text-gray-500'}`}>{cf.label}</label>
                             <input
                               type={cf.type === 'number' ? 'number' : cf.type === 'date' ? 'date' : 'text'}
                               value={editedItem.custom_fields?.[cf.key] ?? ''}
@@ -495,24 +504,24 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                                   }
                                 });
                               }}
-                              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                             />
                           </div>
                         ))}
                       </div>
                     </div>
                   )}
-                  <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
+                  <button type="submit" className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-blue-500 hover:bg-blue-600'}`}>
                     Save Changes
                   </button>
                 </form>
               ) : (
-                <div className="space-y-3 text-gray-600">
+                <div className={`space-y-3 ${darkMode ? 'text-sepia-300' : 'text-gray-600'}`}>
                   {/* Grid layout for clear label/value separation */}
                   <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                     {/* Always show name */}
-                    <span className="text-gray-500 text-sm">Name</span>
-                    <span className="font-medium">{item.name}</span>
+                    <span className={`text-sm ${darkMode ? 'text-sepia-500' : 'text-gray-500'}`}>Name</span>
+                    <span className={`font-medium ${darkMode ? 'text-sepia-100' : ''}`}>{item.name}</span>
 
                     {/* Other fields */}
                     {Object.entries({
@@ -527,8 +536,8 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     }).map(([label, value]) =>
                       value !== undefined && value !== null && String(value).trim() !== '' ? (
                         <React.Fragment key={label}>
-                          <span className="text-gray-500 text-sm">{label}</span>
-                          <span>{value}</span>
+                          <span className={`text-sm ${darkMode ? 'text-sepia-500' : 'text-gray-500'}`}>{label}</span>
+                          <span className={darkMode ? 'text-sepia-200' : ''}>{value}</span>
                         </React.Fragment>
                       ) : null
                     )}
@@ -537,12 +546,12 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   {/* Tags section */}
                   {item.tags && item.tags.length > 0 && (
                     <div>
-                      <span className="text-gray-500 text-sm block mb-1">Tags</span>
+                      <span className={`text-sm block mb-1 ${darkMode ? 'text-sepia-500' : 'text-gray-500'}`}>Tags</span>
                       <div className="flex flex-wrap gap-1">
                         {item.tags.map(tag => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-sm"
+                            className={`px-2 py-0.5 rounded-full text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
                           >
                             {tag}
                           </span>
@@ -558,7 +567,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     item.custom_fields![key] !== null &&
                     String(item.custom_fields![key]).trim() !== ''
                   ) && (
-                    <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 pt-2 border-t border-gray-200">
+                    <div className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 pt-2 border-t ${darkMode ? 'border-sepia-700' : 'border-gray-200'}`}>
                       {customFields.map(cf => {
                         const value = item.custom_fields?.[cf.key];
                         if (value === undefined || value === null || String(value).trim() === '') return null;
@@ -567,8 +576,8 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                           : String(value);
                         return (
                           <React.Fragment key={cf.key}>
-                            <span className="text-gray-500 text-sm">{cf.label}</span>
-                            <span>{displayValue}</span>
+                            <span className={`text-sm ${darkMode ? 'text-sepia-500' : 'text-gray-500'}`}>{cf.label}</span>
+                            <span className={darkMode ? 'text-sepia-200' : ''}>{displayValue}</span>
                           </React.Fragment>
                         );
                       })}
@@ -577,7 +586,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
 
                   {/* Timestamps */}
                   {item.created_at && (
-                    <p className="text-xs text-gray-400 pt-2 border-t border-gray-200">
+                    <p className={`text-xs pt-2 border-t ${darkMode ? 'text-sepia-500 border-sepia-700' : 'text-gray-400 border-gray-200'}`}>
                       Added: {new Date(item.created_at).toLocaleDateString()}
                       {item.updated_at && item.updated_at !== item.created_at && (
                         <span> · Updated: {new Date(item.updated_at).toLocaleString(undefined, {

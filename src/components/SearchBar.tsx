@@ -5,10 +5,11 @@ interface SearchBarProps {
   onChange: (value: string) => void;
   placeholder?: string;
   onEnter?: () => void;
+  darkMode?: boolean;
 }
 
 export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
-  ({ value, onChange, placeholder = "Search items...", onEnter }, ref) => {
+  ({ value, onChange, placeholder = "Search items...", onEnter, darkMode }, ref) => {
     return (
       <input
         ref={ref}
@@ -22,7 +23,11 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
           }
         }}
         placeholder={placeholder}
-        className="w-full p-3 border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+        className={`w-full p-3 border rounded shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none ${
+          darkMode
+            ? 'bg-sepia-900 border-sepia-700 text-sepia-100 placeholder-sepia-500'
+            : 'bg-white'
+        }`}
       />
     );
   }

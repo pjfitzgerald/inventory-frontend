@@ -2,9 +2,10 @@ import React from 'react';
 
 interface HelpModalProps {
   onClose: () => void;
+  darkMode?: boolean;
 }
 
-export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
+export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false }) => {
   const shortcuts = [
     { key: 'j / ↓', description: 'Move selection down' },
     { key: 'k / ↑', description: 'Move selection up' },
@@ -59,13 +60,13 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="p-4 border-b flex justify-between items-center sticky top-0 bg-white">
-          <h2 className="text-lg font-semibold">
+      <div className={`rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto ${darkMode ? 'bg-sepia-900' : 'bg-white'}`}>
+        <div className={`p-4 border-b flex justify-between items-center sticky top-0 ${darkMode ? 'bg-sepia-900 border-sepia-700' : 'bg-white'}`}>
+          <h2 className={`text-lg font-semibold ${darkMode ? 'text-sepia-100' : ''}`}>
             <span className="hidden sm:inline">Keyboard Shortcuts & Features</span>
             <span className="sm:hidden">Features</span>
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 text-xl">
+          <button onClick={onClose} className={`text-xl ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-gray-500 hover:text-gray-700'}`}>
             &times;
           </button>
         </div>
@@ -73,14 +74,14 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
         <div className="p-4 space-y-6">
           {/* Keyboard Shortcuts - hidden on mobile */}
           <div className="hidden sm:block">
-            <h3 className="font-semibold text-gray-700 mb-3">Keyboard Shortcuts</h3>
+            <h3 className={`font-semibold mb-3 ${darkMode ? 'text-sepia-200' : 'text-gray-700'}`}>Keyboard Shortcuts</h3>
             <div className="grid gap-2">
               {shortcuts.map(({ key, description }) => (
                 <div key={key} className="flex items-center gap-4">
-                  <kbd className="px-2 py-1 bg-gray-100 border rounded text-sm font-mono min-w-[100px] text-center">
+                  <kbd className={`px-2 py-1 border rounded text-sm font-mono min-w-[100px] text-center ${darkMode ? 'bg-sepia-800 border-sepia-600 text-sepia-200' : 'bg-gray-100'}`}>
                     {key}
                   </kbd>
-                  <span className="text-gray-600">{description}</span>
+                  <span className={darkMode ? 'text-sepia-300' : 'text-gray-600'}>{description}</span>
                 </div>
               ))}
             </div>
@@ -88,22 +89,22 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
 
           {/* Features */}
           <div>
-            <h3 className="font-semibold text-gray-700 mb-3">Features</h3>
+            <h3 className={`font-semibold mb-3 ${darkMode ? 'text-sepia-200' : 'text-gray-700'}`}>Features</h3>
             <div className="space-y-4">
               {features.map(({ title, description }) => (
                 <div key={title}>
-                  <h4 className="font-medium text-gray-800">{title}</h4>
-                  <p className="text-gray-600 text-sm">{description}</p>
+                  <h4 className={`font-medium ${darkMode ? 'text-sepia-100' : 'text-gray-800'}`}>{title}</h4>
+                  <p className={`text-sm ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>{description}</p>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="p-4 border-t bg-gray-50">
+        <div className={`p-4 border-t ${darkMode ? 'bg-sepia-800 border-sepia-700' : 'bg-gray-50'}`}>
           <button
             onClick={onClose}
-            className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded"
+            className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-blue-500 hover:bg-blue-600'}`}
           >
             Close
           </button>
