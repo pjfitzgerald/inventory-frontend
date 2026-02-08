@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useImperativeHandle, forwardRef, useRef } from 'react';
 import { Item, CustomFieldDefinition } from '../services/api';
+import { TypeaheadInput } from './TypeaheadInput';
 
 interface ItemListProps {
   items: Item[];
@@ -9,6 +10,10 @@ interface ItemListProps {
   customFields: CustomFieldDefinition[];
   isAddingItem?: boolean;
   darkMode?: boolean;
+  // Typeahead suggestions
+  locationSuggestions?: string[];
+  ownerSuggestions?: string[];
+  tagSuggestions?: string[];
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
   onToggleSelect: (id: number, index: number, ctrlKey: boolean) => void;
@@ -53,7 +58,7 @@ const formatCellValue = (item: Item, field: keyof Item | string, customFields: C
 };
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, locationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -387,29 +392,32 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     </div>
                     <div>
                       <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Current Location</label>
-                      <input
+                      <TypeaheadInput
                         name="current_location"
                         value={editedItem.current_location || ''}
-                        onChange={handleChange}
-                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                        onChange={(value) => setEditedItem({ ...editedItem, current_location: value })}
+                        suggestions={locationSuggestions}
+                        darkMode={darkMode}
                       />
                     </div>
                     <div>
                       <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Intended Location</label>
-                      <input
+                      <TypeaheadInput
                         name="intended_location"
                         value={editedItem.intended_location || ''}
-                        onChange={handleChange}
-                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                        onChange={(value) => setEditedItem({ ...editedItem, intended_location: value })}
+                        suggestions={locationSuggestions}
+                        darkMode={darkMode}
                       />
                     </div>
                     <div>
                       <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Owner</label>
-                      <input
+                      <TypeaheadInput
                         name="owner"
                         value={editedItem.owner || ''}
-                        onChange={handleChange}
-                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                        onChange={(value) => setEditedItem({ ...editedItem, owner: value })}
+                        suggestions={ownerSuggestions}
+                        darkMode={darkMode}
                       />
                     </div>
                     <div>
@@ -439,20 +447,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   <div>
                     <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Tags</label>
                     <div className="flex gap-2 mb-2">
-                      <input
-                        ref={tagInputRef}
-                        type="text"
-                        value={tagInput}
-                        onChange={(e) => setTagInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addTag();
-                          }
-                        }}
-                        placeholder="Add tag..."
-                        className={`flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
-                      />
+                      <div className="flex-1">
+                        <TypeaheadInput
+                          inputRef={tagInputRef}
+                          value={tagInput}
+                          onChange={setTagInput}
+                          suggestions={tagSuggestions.filter(t => !(editedItem.tags || []).includes(t))}
+                          placeholder="Add tag..."
+                          darkMode={darkMode}
+                          onSubmit={addTag}
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={addTag}

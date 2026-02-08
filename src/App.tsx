@@ -5,6 +5,7 @@ import { BulkEditModal } from './components/BulkEditModal';
 import { HelpModal } from './components/HelpModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CustomFieldsModal } from './components/CustomFieldsModal';
+import { TypeaheadInput } from './components/TypeaheadInput';
 import { api, Item, CustomFieldDefinition } from './services/api';
 
 export default function App() {
@@ -130,10 +131,11 @@ export default function App() {
   const addItemNameRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Get unique values for filter dropdowns
-  const locations = [...new Set(items.map(item => item.current_location).filter(Boolean))];
-  // const owners = [...new Set(items.map(item => item.owner).filter(Boolean))]; // TODO: Add owner filter UI
-  // const intendedLocations = [...new Set(items.map(item => item.intended_location).filter(Boolean))]; // TODO: Add intended location filter UI
+  // Get unique values for filter dropdowns and typeahead suggestions
+  const locations = useMemo(() => [...new Set(items.map(item => item.current_location).filter(Boolean))] as string[], [items]);
+  const owners = useMemo(() => [...new Set(items.map(item => item.owner).filter(Boolean))] as string[], [items]);
+  const intendedLocations = useMemo(() => [...new Set(items.map(item => item.intended_location).filter(Boolean))] as string[], [items]);
+  const allTags = useMemo(() => [...new Set(items.flatMap(item => item.tags || []))] as string[], [items]);
   const statuses = ['Keep', 'Sell', 'Discard'];
 
     useEffect(() => {
@@ -1422,26 +1424,29 @@ export default function App() {
                       placeholder="Weight"
                       className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     />
-                    <input
+                    <TypeaheadInput
                       name="current_location"
                       value={newItem.current_location}
-                      onChange={handleAddChange}
+                      onChange={(value) => setNewItem({ ...newItem, current_location: value })}
+                      suggestions={locations}
                       placeholder="Current Location"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      darkMode={darkMode}
                     />
-                    <input
+                    <TypeaheadInput
                       name="intended_location"
                       value={newItem.intended_location}
-                      onChange={handleAddChange}
+                      onChange={(value) => setNewItem({ ...newItem, intended_location: value })}
+                      suggestions={[...new Set([...locations, ...intendedLocations])]}
                       placeholder="Intended Location"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      darkMode={darkMode}
                     />
-                    <input
+                    <TypeaheadInput
                       name="owner"
                       value={newItem.owner}
-                      onChange={handleAddChange}
+                      onChange={(value) => setNewItem({ ...newItem, owner: value })}
+                      suggestions={owners}
                       placeholder="Owner"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      darkMode={darkMode}
                     />
                   </div>
                   <select
@@ -1464,24 +1469,16 @@ export default function App() {
                   {/* Tags input */}
                   <div>
                     <div className="flex gap-2 mb-2">
-                      <input
-                        type="text"
-                        value={newItemTagInput}
-                        onChange={(e) => setNewItemTagInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            addNewItemTag();
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            (e.target as HTMLInputElement).blur();
-                          }
-                        }}
-                        placeholder="Add tags (press Enter)"
-                        className={`flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
-                      />
+                      <div className="flex-1">
+                        <TypeaheadInput
+                          value={newItemTagInput}
+                          onChange={setNewItemTagInput}
+                          suggestions={allTags.filter(t => !newItem.tags.includes(t))}
+                          placeholder="Add tags (press Enter)"
+                          darkMode={darkMode}
+                          onSubmit={addNewItemTag}
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={addNewItemTag}
@@ -1597,6 +1594,9 @@ export default function App() {
               customFields={customFields}
               isAddingItem={isAddingItem}
               darkMode={darkMode}
+              locationSuggestions={[...new Set([...locations, ...intendedLocations])]}
+              ownerSuggestions={owners}
+              tagSuggestions={allTags}
               onDelete={handleDeleteItem}
               onUpdate={handleUpdateItem}
               onToggleSelect={handleToggleSelect}
