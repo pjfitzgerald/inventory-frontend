@@ -802,7 +802,8 @@ export default function App() {
       'notes',
       'location notes',
       'status',
-      'created_at'
+      'created_at',
+      'updated_at'
     ];
 
     const escapeField = (field: string | number | undefined | null): string => {
@@ -826,7 +827,8 @@ export default function App() {
       escapeField(item.notes),
       escapeField(item.location_notes),
       escapeField(item.status),
-      escapeField(item.created_at)
+      escapeField(item.created_at),
+      escapeField(item.updated_at)
     ].join(','));
 
     const csv = [headers.join(','), ...rows].join('\n');
@@ -938,10 +940,12 @@ export default function App() {
       'location notes': 'location_notes',
       'location_notes': 'location_notes',
       'status': 'status',
+      'created_at': 'created_at',
+      'updated_at': 'updated_at',
     };
 
-    // Columns to skip (they're set by the server)
-    const skipColumns = ['created_at', 'updated_at', 'id'];
+    // Columns to skip (id is always assigned by the server)
+    const skipColumns = ['id'];
 
     // Identify unknown columns (for custom fields)
     const unknownColumns: { index: number; header: string }[] = [];
