@@ -62,14 +62,14 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             value={formData.name}
             onChange={handleChange}
             placeholder="Item Name"
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             required
           />
           <select
             name="category"
             value={formData.category}
             onChange={handleChange}
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           >
             <option value="">Select Category</option>
             {categories.map(cat => (
@@ -80,7 +80,7 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             name="current_location"
             value={formData.current_location}
             onChange={handleChange}
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           >
             <option value="">Select Location</option>
             {locations.map(loc => (
@@ -92,13 +92,13 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             value={formData.intended_location}
             onChange={handleChange}
             placeholder="Intended Location"
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
           <select
             name="owner"
             value={formData.owner}
             onChange={handleChange}
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           >
             <option value="">Select Owner</option>
             {owners.map(owner => (
@@ -109,7 +109,7 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             name="status"
             value={formData.status}
             onChange={handleChange}
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           >
             <option value="Keep">Keep</option>
             <option value="Sell">Sell</option>
@@ -120,16 +120,16 @@ export function AddItemModal({ onClose, onAdd, categories, locations, owners }: 
             value={formData.tags}
             onChange={handleChange}
             placeholder="Tags (comma-separated)"
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
           <textarea
             name="notes"
             value={formData.notes}
             onChange={handleChange}
             placeholder="notes"
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 h-24"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 h-24"
           />
-          <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
+          <button type="submit" className="w-full p-2 bg-orange-500 hover:bg-orange-600 text-white rounded">
             Add Item
           </button>
         </form>

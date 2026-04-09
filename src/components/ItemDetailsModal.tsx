@@ -44,7 +44,7 @@ export function ItemDetailsModal({ item, onClose, onUpdate }: ItemDetailsModalPr
         <div className="flex justify-between items-start mb-4">
           <h2 className="text-xl font-bold text-gray-800">{item.name}</h2>
           <div className="flex gap-2">
-            <button onClick={() => setIsEditing(!isEditing)} className="text-blue-500 hover:text-blue-600">
+            <button onClick={() => setIsEditing(!isEditing)} className="text-orange-500 hover:text-orange-600">
               {isEditing ? 'Cancel' : 'Edit'}
             </button>
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600">×</button>
@@ -57,37 +57,37 @@ export function ItemDetailsModal({ item, onClose, onUpdate }: ItemDetailsModalPr
               name="name"
               value={editedItem.name}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             />
             <input
               name="category"
               value={editedItem.category || ''}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             />
             <input
               name="current_location"
               value={editedItem.current_location || ''}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             />
             <input
               name="intended_location"
               value={editedItem.intended_location || ''}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             />
             <input
               name="owner"
               value={editedItem.owner || ''}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             />
             <select
               name="status"
               value={editedItem.status || ''}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             >
               <option value="Keep">Keep</option>
               <option value="Sell">Sell</option>
@@ -97,9 +97,9 @@ export function ItemDetailsModal({ item, onClose, onUpdate }: ItemDetailsModalPr
               name="notes"
               value={editedItem.notes || ''}
               onChange={handleChange}
-              className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
             />
-            <button type="submit" className="w-full p-2 bg-blue-500 hover:bg-blue-600 text-white rounded">
+            <button type="submit" className="w-full p-2 bg-orange-500 hover:bg-orange-600 text-white rounded">
               Save Changes
             </button>
           </form>

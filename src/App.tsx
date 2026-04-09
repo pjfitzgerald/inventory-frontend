@@ -1145,7 +1145,7 @@ export default function App() {
             >
               <span>Filters</span>
               {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-sm">
+                <span className="bg-orange-500 text-white px-2 py-0.5 rounded-full text-sm">
                   {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                     .filter(Boolean).length}
                 </span>
@@ -1215,7 +1215,7 @@ export default function App() {
               >
                 <span>Filters</span>
                 {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                  <span className="bg-blue-500 text-white px-2 py-0.5 rounded-full text-xs">
+                  <span className="bg-orange-500 text-white px-2 py-0.5 rounded-full text-xs">
                     {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                       .filter(Boolean).length}
                   </span>
@@ -1254,7 +1254,7 @@ export default function App() {
                 <select
                   value={selectedLocation}
                   onChange={(e) => setSelectedLocation(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
                 >
                   <option value="">All Locations</option>
                   {locations.map(loc => (
@@ -1267,7 +1267,7 @@ export default function App() {
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
                 >
                   <option value="">All Statuses</option>
                   {statuses.map(status => (
@@ -1309,7 +1309,7 @@ export default function App() {
                       onDragStart={() => handleDragStart(colKey)}
                       onDragOver={(e) => handleDragOver(e, colKey)}
                       onDragEnd={handleDragEnd}
-                      className={`inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-sepia-700 dark:text-sepia-200 rounded-full text-sm cursor-move ${
+                      className={`inline-flex items-center gap-1 px-3 py-1 bg-orange-100 text-orange-800 dark:bg-sepia-700 dark:text-sepia-200 rounded-full text-sm cursor-move ${
                         draggedColumn === colKey ? 'opacity-50' : ''
                       }`}
                     >
@@ -1317,7 +1317,7 @@ export default function App() {
                       {visibleColumns.length > 1 && (
                         <button
                           onClick={() => removeColumn(colKey)}
-                          className="text-blue-600 hover:text-blue-800 dark:text-sepia-400 dark:hover:text-sepia-200 font-bold ml-1"
+                          className="text-orange-600 hover:text-orange-800 dark:text-sepia-400 dark:hover:text-sepia-200 font-bold ml-1"
                         >
                           ×
                         </button>
@@ -1350,7 +1350,7 @@ export default function App() {
             <div className="flex justify-between items-center">
               <button
                 onClick={() => setShowCustomFields(true)}
-                className="text-sm text-blue-600 hover:text-blue-800"
+                className="text-sm text-orange-600 hover:text-orange-800"
               >
                 + Manage Custom Fields
               </button>
@@ -1391,7 +1391,7 @@ export default function App() {
               className={`p-4 flex items-center cursor-pointer ${darkMode ? 'bg-sepia-900 hover:bg-sepia-800' : 'bg-white hover:bg-gray-50'}`}
               onClick={() => setIsAddingItem(!isAddingItem)}
             >
-              <span className={`font-medium ${darkMode ? 'text-sepia-400' : 'text-blue-500'}`}>+ Add New Item</span>
+              <span className={`font-medium ${darkMode ? 'text-sepia-400' : 'text-orange-500'}`}>+ Add New Item</span>
             </div>
 
             {isAddingItem && (
@@ -1407,7 +1407,7 @@ export default function App() {
                     value={newItem.name}
                     onChange={handleAddChange}
                     placeholder="Item Name"
-                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     required
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -1417,7 +1417,7 @@ export default function App() {
                       value={newItem.quantity}
                       onChange={handleAddChange}
                       placeholder="Quantity"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     />
                     <input
                       name="weight"
@@ -1426,7 +1426,7 @@ export default function App() {
                       value={newItem.weight}
                       onChange={handleAddChange}
                       placeholder="Weight"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     />
                     <TypeaheadInput
                       name="current_location"
@@ -1457,7 +1457,7 @@ export default function App() {
                     name="status"
                     value={newItem.status}
                     onChange={handleAddChange}
-                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                   >
                     <option value="Keep">Keep</option>
                     <option value="Sell">Sell</option>
@@ -1468,7 +1468,7 @@ export default function App() {
                     value={newItem.notes}
                     onChange={handleAddChange}
                     placeholder="Notes"
-                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                   />
                   {/* Tags input */}
                   <div>
@@ -1496,13 +1496,13 @@ export default function App() {
                         {newItem.tags.map(tag => (
                           <span
                             key={tag}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-orange-100 text-orange-800'}`}
                           >
                             {tag}
                             <button
                               type="button"
                               onClick={() => removeNewItemTag(tag)}
-                              className={`font-bold ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-600 hover:text-blue-800'}`}
+                              className={`font-bold ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-600 hover:text-orange-800'}`}
                             >
                               ×
                             </button>
@@ -1512,7 +1512,7 @@ export default function App() {
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <button type="submit" className={`flex-1 p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-blue-500 hover:bg-blue-600'}`}>
+                    <button type="submit" className={`flex-1 p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-orange-500 hover:bg-orange-600'}`}>
                       Add Item
                     </button>
                     <button

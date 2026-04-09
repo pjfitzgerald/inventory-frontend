@@ -186,7 +186,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({ selectedCount, onC
                               <button
                                 type="button"
                                 onClick={() => addTag(key)}
-                                className="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                                className="px-3 py-2 bg-orange-500 text-white rounded hover:bg-orange-600"
                               >
                                 Add
                               </button>
@@ -196,13 +196,13 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({ selectedCount, onC
                                 {((fieldConfigs[key]?.value as string[]) || []).map(tag => (
                                   <span
                                     key={tag}
-                                    className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                                    className="inline-flex items-center gap-1 px-2 py-1 bg-orange-100 text-orange-800 rounded-full text-sm"
                                   >
                                     {tag}
                                     <button
                                       type="button"
                                       onClick={() => removeTag(key, tag)}
-                                      className="text-blue-600 hover:text-blue-800 font-bold"
+                                      className="text-orange-600 hover:text-orange-800 font-bold"
                                     >
                                       &times;
                                     </button>
@@ -231,7 +231,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({ selectedCount, onC
           <button
             onClick={handleApply}
             disabled={enabledFields.size === 0}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+            className="px-4 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
           >
             Apply to {selectedCount} Item{selectedCount !== 1 ? 's' : ''}
           </button>

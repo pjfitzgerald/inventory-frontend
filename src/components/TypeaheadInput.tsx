@@ -111,7 +111,7 @@ export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
     actualInputRef.current?.focus();
   };
 
-  const baseInputClass = `w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+  const baseInputClass = `w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${
     darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''
   }`;
 
@@ -146,7 +146,7 @@ export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
                 index === highlightedIndex
                   ? darkMode
                     ? 'bg-sepia-700 text-sepia-100'
-                    : 'bg-blue-50 text-blue-800'
+                    : 'bg-orange-50 text-orange-800'
                   : darkMode
                     ? 'text-sepia-200 hover:bg-sepia-700'
                     : 'text-gray-700 hover:bg-gray-50'

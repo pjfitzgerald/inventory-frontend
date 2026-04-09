@@ -77,7 +77,7 @@ export const CustomFieldsModal: React.FC<CustomFieldsModalProps> = ({
                   setError(null);
                 }}
                 placeholder="Field name (e.g., Serial Number)"
-                className="flex-1 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="flex-1 p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -88,7 +88,7 @@ export const CustomFieldsModal: React.FC<CustomFieldsModalProps> = ({
               <select
                 value={newField.type}
                 onChange={(e) => setNewField({ ...newField, type: e.target.value as 'text' | 'number' | 'date' })}
-                className="p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
               >
                 <option value="text">Text</option>
                 <option value="number">Number</option>
@@ -96,7 +96,7 @@ export const CustomFieldsModal: React.FC<CustomFieldsModalProps> = ({
               </select>
               <button
                 onClick={handleAdd}
-                className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                className="px-4 py-2 bg-orange-500 text-white rounded hover:bg-orange-600"
               >
                 Add
               </button>
@@ -157,7 +157,7 @@ export const CustomFieldsModal: React.FC<CustomFieldsModalProps> = ({
           </div>
 
           {/* Info note */}
-          <div className="text-sm text-gray-500 bg-blue-50 p-3 rounded">
+          <div className="text-sm text-gray-500 bg-orange-50 p-3 rounded">
             <strong>Note:</strong> Custom fields are added to all items and can be shown as columns.
             Deleting a field removes it from the column options but preserves any data already saved on items.
           </div>

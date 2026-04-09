@@ -104,7 +104,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
         <div className={`p-4 border-t ${darkMode ? 'bg-sepia-800 border-sepia-700' : 'bg-gray-50'}`}>
           <button
             onClick={onClose}
-            className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-blue-500 hover:bg-blue-600'}`}
+            className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-orange-500 hover:bg-orange-600'}`}
           >
             Close
           </button>

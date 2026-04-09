@@ -209,7 +209,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     : 'bg-gray-50 border-l-4 border-gray-300'
                   : darkMode
                     ? 'bg-sepia-800 border-l-4 border-sepia-500'
-                    : 'bg-blue-50 border-l-4 border-blue-500'
+                    : 'bg-orange-50 border-l-4 border-orange-500'
                 : selectedIds.has(item.id)
                   ? darkMode
                     ? 'bg-sepia-700 border-l-4 border-sepia-400'
@@ -266,7 +266,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       {item.tags.slice(0, 3).map(tag => (
                         <span
                           key={tag}
-                          className={`px-1.5 py-0.5 rounded text-xs ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
+                          className={`px-1.5 py-0.5 rounded text-xs ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-orange-100 text-orange-800'}`}
                         >
                           {tag}
                         </span>
@@ -281,7 +281,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   {expandedId === item.id && (
                     <button
                       onClick={(e) => handleEdit(item, e)}
-                      className={`px-2 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-500 hover:text-blue-600'}`}
+                      className={`px-2 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-500 hover:text-orange-600'}`}
                     >
                       {editingId === item.id ? 'Cancel' : 'Edit'}
                     </button>
@@ -332,7 +332,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                 {expandedId === item.id && (
                   <button
                     onClick={(e) => handleEdit(item, e)}
-                    className={`px-3 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-500 hover:text-blue-600'}`}
+                    className={`px-3 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-500 hover:text-orange-600'}`}
                   >
                     {editingId === item.id ? 'Cancel' : 'Edit'}
                   </button>
@@ -365,7 +365,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       name="name"
                       value={editedItem.name}
                       onChange={handleChange}
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -376,7 +376,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         type="number"
                         value={editedItem.quantity || ''}
                         onChange={handleChange}
-                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
@@ -387,7 +387,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         step="0.01"
                         value={editedItem.weight || ''}
                         onChange={handleChange}
-                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
                     <div>
@@ -426,7 +426,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         name="status"
                         value={editedItem.status || 'Keep'}
                         onChange={handleChange}
-                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                        className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       >
                         <option value="Keep">Keep</option>
                         <option value="Sell">Sell</option>
@@ -440,7 +440,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       name="notes"
                       value={editedItem.notes || ''}
                       onChange={handleChange}
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                     />
                   </div>
                   {/* Tags with chip UI */}
@@ -471,13 +471,13 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         {(editedItem.tags || []).map(tag => (
                           <span
                             key={tag}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-orange-100 text-orange-800'}`}
                           >
                             {tag}
                             <button
                               type="button"
                               onClick={() => removeTag(tag)}
-                              className={`font-bold ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-blue-600 hover:text-blue-800'}`}
+                              className={`font-bold ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-600 hover:text-orange-800'}`}
                             >
                               &times;
                             </button>
@@ -509,14 +509,14 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                                   }
                                 });
                               }}
-                              className={`w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                              className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                             />
                           </div>
                         ))}
                       </div>
                     </div>
                   )}
-                  <button type="submit" className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-blue-500 hover:bg-blue-600'}`}>
+                  <button type="submit" className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-orange-500 hover:bg-orange-600'}`}>
                     Save Changes
                   </button>
                 </form>
@@ -556,7 +556,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         {item.tags.map(tag => (
                           <span
                             key={tag}
-                            className={`px-2 py-0.5 rounded-full text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-blue-100 text-blue-800'}`}
+                            className={`px-2 py-0.5 rounded-full text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-orange-100 text-orange-800'}`}
                           >
                             {tag}
                           </span>
