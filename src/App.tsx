@@ -7,8 +7,14 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { CustomFieldsModal } from './components/CustomFieldsModal';
 import { TypeaheadInput } from './components/TypeaheadInput';
 import { api, Item, CustomFieldDefinition } from './services/api';
+import { User } from './services/auth';
 
-export default function App() {
+interface AppProps {
+  user: User;
+  onLogout: () => void;
+}
+
+export default function App({ user, onLogout }: AppProps) {
   const [items, setItems] = useState<Item[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
@@ -1161,6 +1167,20 @@ export default function App() {
             >
               {darkMode ? 'Light' : 'Dark'}
             </button>
+            <div className="flex items-center gap-3 pl-4 border-l border-gray-200 dark:border-sepia-700">
+              <span
+                className="text-sm text-gray-500 dark:text-sepia-400 max-w-[12rem] truncate"
+                title={user.email}
+              >
+                {user.name || user.email}
+              </span>
+              <button
+                onClick={onLogout}
+                className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+              >
+                Log out
+              </button>
+            </div>
           </div>
 
           {/* Mobile hamburger menu */}
@@ -1241,6 +1261,23 @@ export default function App() {
               >
                 {darkMode ? 'Light Mode' : 'Dark Mode'}
               </button>
+              <div className="border-t border-gray-200 dark:border-sepia-700 mt-1 pt-2">
+                <div
+                  className="px-2 py-1 text-sm text-gray-400 dark:text-sepia-500 truncate"
+                  title={user.email}
+                >
+                  {user.name || user.email}
+                </div>
+                <button
+                  onClick={() => {
+                    onLogout();
+                    setShowMobileMenu(false);
+                  }}
+                  className="w-full text-left p-2 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+                >
+                  Log out
+                </button>
+              </div>
             </div>
           </div>
         )}

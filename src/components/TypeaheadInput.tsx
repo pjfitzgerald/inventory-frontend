@@ -8,7 +8,7 @@ interface TypeaheadInputProps {
   darkMode?: boolean;
   name?: string;
   className?: string;
-  inputRef?: React.RefObject<HTMLInputElement>;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   onSubmit?: () => void; // Called when Enter is pressed (after selecting suggestion or if no suggestions)
 }
 
