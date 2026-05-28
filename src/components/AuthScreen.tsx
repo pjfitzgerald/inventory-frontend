@@ -15,6 +15,14 @@ interface AuthScreenProps {
   onAuthenticated: (user: User) => void;
 }
 
+// Confirmation shown after a successful signup or password-reset request.
+// If the server returned a token directly (non-prod / staging with no real
+// email sender), surface a click-through so the flow is testable.
+interface Notice {
+  message: string;
+  emailToken?: { kind: 'verify' | 'reset'; value: string };
+}
+
 const HEADINGS: Record<Mode, string> = {
   login: 'Log in to your account',
   signup: 'Create an account',
@@ -36,7 +44,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [error, setError] = useState<string | null>(null);
   // When set, the request succeeded and the user must now act on an email —
   // shown instead of the form.
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -53,9 +61,21 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
       if (mode === 'login') {
         onAuthenticated(await login(email, password));
       } else if (mode === 'signup') {
-        setNotice(await signup(email, password, name));
+        const result = await signup(email, password, name);
+        setNotice({
+          message: result.message,
+          emailToken: result.verification_token
+            ? { kind: 'verify', value: result.verification_token }
+            : undefined,
+        });
       } else {
-        setNotice(await requestPasswordReset(email));
+        const result = await requestPasswordReset(email);
+        setNotice({
+          message: result.message,
+          emailToken: result.reset_token
+            ? { kind: 'reset', value: result.reset_token }
+            : undefined,
+        });
       }
     } catch (err) {
       setError(
@@ -82,8 +102,31 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         {notice ? (
           <div className="space-y-4">
             <div className="bg-green-50 border border-green-200 text-green-800 text-sm rounded-md p-3">
-              {notice}
+              {notice.message}
             </div>
+            {notice.emailToken && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-md p-3 space-y-2">
+                <p className="font-medium">
+                  No email sender configured here — use this link directly:
+                </p>
+                <a
+                  href={`/${notice.emailToken.kind === 'verify' ? 'verify_email' : 'reset_password'}?token=${encodeURIComponent(notice.emailToken.value)}`}
+                  className="inline-block underline text-orange-700 hover:text-orange-800 break-all"
+                >
+                  {notice.emailToken.kind === 'verify'
+                    ? 'Verify email →'
+                    : 'Open reset form →'}
+                </a>
+                <details className="pt-1">
+                  <summary className="cursor-pointer text-amber-800 select-none">
+                    Show raw token
+                  </summary>
+                  <pre className="mt-1 bg-amber-100 border border-amber-200 rounded p-2 overflow-x-auto text-[11px] whitespace-pre-wrap break-all">
+                    {notice.emailToken.value}
+                  </pre>
+                </details>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => switchMode('login')}

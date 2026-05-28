@@ -67,18 +67,37 @@ export async function login(email: string, password: string): Promise<User> {
   return data.user;
 }
 
-// Create an account. Login stays blocked until the emailed link is clicked,
-// so this resolves with the API's "check your email" message rather than a token.
-export async function signup(email: string, password: string, name: string): Promise<string> {
+// Result of a signup / request-password-reset call. The token is only ever
+// present when the server is configured to surface it (non-prod or
+// EXPOSE_AUTH_TOKENS=true), so the UI can render a click-through that
+// bypasses email delivery on staging.
+export interface SignupResult {
+  message: string;
+  verification_token?: string;
+}
+
+export interface PasswordResetRequestResult {
+  message: string;
+  reset_token?: string;
+}
+
+// Create an account. Login stays blocked until the emailed link is clicked.
+export async function signup(
+  email: string,
+  password: string,
+  name: string
+): Promise<SignupResult> {
   const data = await postAuth('signup', { email, password, name });
-  return data.message;
+  return { message: data.message, verification_token: data.verification_token };
 }
 
 // Request a password-reset email. The API returns the same message whether or
 // not the address has an account, so this never reveals account existence.
-export async function requestPasswordReset(email: string): Promise<string> {
+export async function requestPasswordReset(
+  email: string
+): Promise<PasswordResetRequestResult> {
   const data = await postAuth('request_password_reset', { email });
-  return data.message;
+  return { message: data.message, reset_token: data.reset_token };
 }
 
 // Resolve the user for the stored token, used on startup to restore a session.
