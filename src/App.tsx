@@ -796,6 +796,17 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const exportToCsv = () => {
+    // Custom field keys aren't fixed columns like the rest - collect every
+    // key from current definitions plus any stray keys actually present on
+    // items (covers fields whose definition didn't make it into this
+    // browser's localStorage), so nothing in custom_fields gets dropped.
+    const customFieldKeys = Array.from(
+      new Set([
+        ...customFields.map(cf => cf.key),
+        ...filteredItems.flatMap(item => Object.keys(item.custom_fields || {}))
+      ])
+    );
+
     const headers = [
       'item',
       'quantity',
@@ -809,7 +820,8 @@ export default function App({ user, onLogout }: AppProps) {
       'location notes',
       'status',
       'created_at',
-      'updated_at'
+      'updated_at',
+      ...customFieldKeys
     ];
 
     const escapeField = (field: string | number | undefined | null): string => {
@@ -834,7 +846,8 @@ export default function App({ user, onLogout }: AppProps) {
       escapeField(item.location_notes),
       escapeField(item.status),
       escapeField(item.created_at),
-      escapeField(item.updated_at)
+      escapeField(item.updated_at),
+      ...customFieldKeys.map(key => escapeField(item.custom_fields?.[key]))
     ].join(','));
 
     const csv = [headers.join(','), ...rows].join('\n');
