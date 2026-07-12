@@ -12,6 +12,12 @@ RUN VITE_API_URL=/api/v1 npm run build:web
 
 FROM nginx:alpine
 
+# Opts in to the stock entrypoint's 15-local-resolvers.envsh, which exports
+# $NGINX_LOCAL_RESOLVERS from the container's own /etc/resolv.conf — off by
+# default, and our template's `resolver` directive needs it (see
+# nginx.conf.template) to re-resolve the API upstream per-request.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+
 COPY --from=builder /app/dist/web /usr/share/nginx/html
 
 # nginx's stock entrypoint runs envsubst over *.template files on container

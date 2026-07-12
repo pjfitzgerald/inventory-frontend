@@ -1,10 +1,19 @@
+# nginx's built-in entrypoint (15-local-resolvers.envsh) exports the local
+# DNS resolver from the container's own resolv.conf before this template is
+# rendered. Combined with putting proxy_pass behind a variable below, this
+# makes nginx re-resolve API_INTERNAL_URL per-request instead of once at
+# startup - otherwise a container replacing the api service (a redeploy, a
+# restart) leaves this nginx holding a dead IP until it's restarted too.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
 server {
     listen 80;
     root /usr/share/nginx/html;
     index index.html;
 
     location /api/ {
-        proxy_pass ${API_INTERNAL_URL};
+        set $api_upstream ${API_INTERNAL_URL};
+        proxy_pass $api_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -15,7 +24,8 @@ server {
     # (PagesController) — reached from links in verification / password-reset
     # emails. Without this, nginx's SPA fallback would swallow them.
     location ~ ^/(verify_email|reset_password)$ {
-        proxy_pass ${API_INTERNAL_URL};
+        set $api_upstream ${API_INTERNAL_URL};
+        proxy_pass $api_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
