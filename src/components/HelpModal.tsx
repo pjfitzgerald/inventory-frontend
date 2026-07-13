@@ -5,15 +5,18 @@ interface HelpModalProps {
   darkMode?: boolean;
 }
 
+const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
+const modKey = isMac ? '⌘' : 'Ctrl';
+
 export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false }) => {
   const shortcuts = [
     { key: 'j / ↓', description: 'Move selection down' },
     { key: 'k / ↑', description: 'Move selection up' },
-    { key: 'Ctrl/Cmd + ↑', description: 'Jump to top of list' },
-    { key: 'Ctrl/Cmd + ↓', description: 'Jump to bottom of list' },
+    { key: `${modKey} + ↑`, description: 'Jump to top of list' },
+    { key: `${modKey} + ↓`, description: 'Jump to bottom of list' },
     { key: 'Shift + j/k', description: 'Multi-select items while navigating' },
     { key: 'Click', description: 'Select item' },
-    { key: 'Ctrl/Cmd + Click', description: 'Toggle item in multi-selection' },
+    { key: `${modKey} + Click`, description: 'Toggle item in multi-selection' },
     { key: 'Space', description: 'Expand/collapse selected item details' },
     { key: 'e', description: 'Edit selected item (or bulk edit if multiple selected)' },
     { key: 't', description: 'Add tags to selected item' },
@@ -21,7 +24,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
     { key: 'a', description: 'Toggle add new item form' },
     { key: 'c', description: 'Clear add item form (with confirmation)' },
     { key: 'f', description: 'Toggle filters panel' },
-    { key: 'Ctrl/Cmd + F', description: 'Focus search box' },
+    { key: `${modKey} + F`, description: 'Focus search box' },
     { key: '/', description: 'Focus search box (vim-style)' },
     { key: '?', description: 'Show this help' },
     { key: 'Esc', description: 'Close modal / Clear selection / Exit input / Clear search' },
