@@ -136,6 +136,7 @@ export default function App({ user, onLogout }: AppProps) {
   const itemListRef = useRef<ItemListHandle>(null);
   const addItemNameRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const jsonFileInputRef = useRef<HTMLInputElement>(null);
 
   // Get unique values for filter dropdowns and typeahead suggestions
   const locations = useMemo(() => [...new Set(items.map(item => item.current_location).filter(Boolean))] as string[], [items]);
@@ -860,6 +861,89 @@ export default function App({ user, onLogout }: AppProps) {
     URL.revokeObjectURL(url);
   };
 
+  // Full backup export: the complete (unfiltered) item list plus custom field
+  // *definitions* (label + type), as native JSON - unlike CSV, nothing here
+  // goes through text parsing/type coercion, so custom field types and labels
+  // survive a round trip untouched.
+  const exportToJson = () => {
+    const backup = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      items: items.map(({ id: _id, ...rest }) => rest),
+      customFields,
+    };
+    const json = JSON.stringify(backup, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `inventory-backup-${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importFromJson = async (backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] }) => {
+    const createdItems: Item[] = [];
+    for (const itemData of backup.items || []) {
+      try {
+        const createdItem = await api.createItem(itemData);
+        createdItems.push(createdItem);
+      } catch (error) {
+        console.error('Error creating item:', error, itemData);
+      }
+    }
+
+    if (createdItems.length > 0) {
+      setItems(prev => [...createdItems, ...prev]);
+    }
+
+    if (backup.customFields?.length) {
+      setCustomFields(prev => {
+        const existingKeys = new Set(prev.map(cf => cf.key));
+        return [...prev, ...backup.customFields!.filter(cf => !existingKeys.has(cf.key))];
+      });
+    }
+  };
+
+  const handleJsonFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (jsonFileInputRef.current) jsonFileInputRef.current.value = '';
+    if (!file) return;
+
+    const text = await file.text();
+    let backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] };
+    try {
+      backup = JSON.parse(text);
+    } catch {
+      backup = {};
+    }
+
+    if (!Array.isArray(backup.items)) {
+      setConfirmModal({
+        title: 'Invalid Backup File',
+        message: 'That file doesn\'t look like an inventory backup (expected a JSON file with an "items" array).',
+        confirmText: 'OK',
+        confirmStyle: 'danger',
+        onConfirm: () => setConfirmModal(null),
+      });
+      return;
+    }
+
+    const itemCount = backup.items.length;
+    const fieldCount = backup.customFields?.length || 0;
+
+    setConfirmModal({
+      title: 'Import Backup',
+      message: `This will add ${itemCount} item${itemCount === 1 ? '' : 's'}${fieldCount ? ` and ${fieldCount} custom field definition${fieldCount === 1 ? '' : 's'}` : ''} from the backup file. Existing items are not affected.`,
+      confirmText: 'Import',
+      confirmStyle: 'primary',
+      onConfirm: () => {
+        importFromJson(backup);
+        setConfirmModal(null);
+      },
+    });
+  };
+
   // Helper to parse CSV and get item names for duplicate detection
   const parseCSVLine = (line: string): string[] => {
     const result: string[] = [];
@@ -1131,6 +1215,15 @@ export default function App({ user, onLogout }: AppProps) {
             className="hidden"
           />
 
+          {/* Hidden file input for backup (JSON) import */}
+          <input
+            ref={jsonFileInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleJsonFileSelect}
+            className="hidden"
+          />
+
           {/* Desktop navigation */}
           <div className="hidden sm:flex items-center gap-4">
             <button
@@ -1151,6 +1244,20 @@ export default function App({ user, onLogout }: AppProps) {
               className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
             >
               Export CSV
+            </button>
+            <button
+              onClick={() => jsonFileInputRef.current?.click()}
+              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+              title="Restore items and custom fields from a full backup JSON file"
+            >
+              Import Backup
+            </button>
+            <button
+              onClick={exportToJson}
+              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+              title="Download all items and custom field definitions as JSON"
+            >
+              Export Backup
             </button>
             <button
               onClick={() => setIsColumnsVisible(!isColumnsVisible)}
@@ -1238,6 +1345,24 @@ export default function App({ user, onLogout }: AppProps) {
                 className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
               >
                 Export CSV
+              </button>
+              <button
+                onClick={() => {
+                  jsonFileInputRef.current?.click();
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+              >
+                Import Backup
+              </button>
+              <button
+                onClick={() => {
+                  exportToJson();
+                  setShowMobileMenu(false);
+                }}
+                className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+              >
+                Export Backup
               </button>
               <button
                 onClick={() => {

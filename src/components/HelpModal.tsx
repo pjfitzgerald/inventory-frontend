@@ -59,6 +59,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
       title: 'CSV Export',
       description: 'Click "Export CSV" to download the currently filtered and sorted items as a CSV file.'
     },
+    {
+      title: 'Backup Export/Import',
+      description: 'Click "Export Backup" to download every item plus your custom field definitions (labels and types) as a JSON file - unlike CSV, nothing is filtered and no data is lost in the round trip. Use "Import Backup" to add the contents of a backup file back in (e.g. when moving to a new server); existing items are left untouched.'
+    },
   ];
 
   return (
