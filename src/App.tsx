@@ -48,6 +48,7 @@ export default function App({ user, onLogout }: AppProps) {
   const [showHelp, setShowHelp] = useState(false);
   const [showCustomFields, setShowCustomFields] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showImportExportMenu, setShowImportExportMenu] = useState(false);
   const [customFields, setCustomFields] = useState<CustomFieldDefinition[]>(() => {
     const saved = localStorage.getItem('inventory-custom-fields');
     if (saved) {
@@ -866,10 +867,29 @@ export default function App({ user, onLogout }: AppProps) {
   // goes through text parsing/type coercion, so custom field types and labels
   // survive a round trip untouched.
   const exportToJson = () => {
+    // Whitelist fields explicitly rather than spreading the item - the API
+    // response carries internal columns (id, user_id) that don't belong in
+    // a portable backup and would otherwise leak in via the rest spread
+    // (the Item type doesn't declare them, but the runtime object has them).
     const backup = {
       version: 1,
       exportedAt: new Date().toISOString(),
-      items: items.map(({ id: _id, ...rest }) => rest),
+      items: items.map(item => ({
+        name: item.name,
+        quantity: item.quantity,
+        category: item.category,
+        tags: item.tags,
+        current_location: item.current_location,
+        intended_location: item.intended_location,
+        owner: item.owner,
+        weight: item.weight,
+        status: item.status,
+        notes: item.notes,
+        location_notes: item.location_notes,
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+        custom_fields: item.custom_fields,
+      })),
       customFields,
     };
     const json = JSON.stringify(backup, null, 2);
@@ -1233,32 +1253,57 @@ export default function App({ user, onLogout }: AppProps) {
             >
               Help
             </button>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-            >
-              Import CSV
-            </button>
-            <button
-              onClick={exportToCsv}
-              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-            >
-              Export CSV
-            </button>
-            <button
-              onClick={() => jsonFileInputRef.current?.click()}
-              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-              title="Restore items and custom fields from a full backup JSON file"
-            >
-              Import Backup
-            </button>
-            <button
-              onClick={exportToJson}
-              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-              title="Download all items and custom field definitions as JSON"
-            >
-              Export Backup
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setShowImportExportMenu(!showImportExportMenu)}
+                className="p-1 text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+                title="Import / Export"
+              >
+                <span className="text-xl leading-none">&#9776;</span>
+              </button>
+              {showImportExportMenu && (
+                <div className="absolute left-0 top-full mt-2 w-44 p-2 border rounded-lg shadow-lg bg-white dark:bg-sepia-900 dark:border-sepia-700 flex flex-col gap-1 z-10">
+                  <button
+                    onClick={() => {
+                      fileInputRef.current?.click();
+                      setShowImportExportMenu(false);
+                    }}
+                    className="text-left px-2 py-1.5 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+                  >
+                    Import CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      exportToCsv();
+                      setShowImportExportMenu(false);
+                    }}
+                    className="text-left px-2 py-1.5 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+                  >
+                    Export CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      jsonFileInputRef.current?.click();
+                      setShowImportExportMenu(false);
+                    }}
+                    className="text-left px-2 py-1.5 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+                    title="Restore items and custom fields from a full backup JSON file"
+                  >
+                    Import Backup
+                  </button>
+                  <button
+                    onClick={() => {
+                      exportToJson();
+                      setShowImportExportMenu(false);
+                    }}
+                    className="text-left px-2 py-1.5 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+                    title="Download all items and custom field definitions as JSON"
+                  >
+                    Export Backup
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               onClick={() => setIsColumnsVisible(!isColumnsVisible)}
               className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
