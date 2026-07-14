@@ -83,6 +83,7 @@ export default function App({ user, onLogout }: AppProps) {
   } | null>(null);
   const [showDuplicatesList, setShowDuplicatesList] = useState(false);
   const [showNewItemsList, setShowNewItemsList] = useState(false);
+  const [importProgress, setImportProgress] = useState<{ label: string; total: number; completed: number } | null>(null);
   const [sortField, setSortField] = useState<keyof Item>(() => {
     const saved = localStorage.getItem('inventory-sort-field');
     return (saved as keyof Item) || 'updated_at';
@@ -925,19 +926,31 @@ export default function App({ user, onLogout }: AppProps) {
 
   const importFromJson = async (backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] }, skipDuplicates: boolean = false) => {
     const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim().toLowerCase())) : null;
+    const backupItems = backup.items || [];
 
     const createdItems: Item[] = [];
-    for (const itemData of backup.items || []) {
-      const name = itemData.name?.trim();
-      if (existingNames && name && existingNames.has(name.toLowerCase())) {
-        continue;
+    let completed = 0;
+    setImportProgress({ label: 'Importing items', total: backupItems.length, completed: 0 });
+    try {
+      for (const itemData of backupItems) {
+        try {
+          const name = itemData.name?.trim();
+          if (existingNames && name && existingNames.has(name.toLowerCase())) {
+            continue;
+          }
+          try {
+            const createdItem = await api.createItem(itemData);
+            createdItems.push(createdItem);
+          } catch (error) {
+            console.error('Error creating item:', error, itemData);
+          }
+        } finally {
+          completed++;
+          setImportProgress({ label: 'Importing items', total: backupItems.length, completed });
+        }
       }
-      try {
-        const createdItem = await api.createItem(itemData);
-        createdItems.push(createdItem);
-      } catch (error) {
-        console.error('Error creating item:', error, itemData);
-      }
+    } finally {
+      setImportProgress(null);
     }
 
     if (createdItems.length > 0) {
@@ -1051,12 +1064,21 @@ export default function App({ user, onLogout }: AppProps) {
   const importFromCsv = async (file: File, mode: 'add' | 'replace', skipDuplicates: boolean = false) => {
     // If replace mode, delete all existing items first
     if (mode === 'replace') {
-      for (const item of items) {
-        try {
-          await api.deleteItem(item.id);
-        } catch (error) {
-          console.error('Error deleting item:', error);
+      let deleted = 0;
+      setImportProgress({ label: 'Deleting existing items', total: items.length, completed: 0 });
+      try {
+        for (const item of items) {
+          try {
+            await api.deleteItem(item.id);
+          } catch (error) {
+            console.error('Error deleting item:', error);
+          } finally {
+            deleted++;
+            setImportProgress({ label: 'Deleting existing items', total: items.length, completed: deleted });
+          }
         }
+      } finally {
+        setImportProgress(null);
       }
       setItems([]);
     }
@@ -1124,58 +1146,70 @@ export default function App({ user, onLogout }: AppProps) {
 
     // Parse data rows and create items
     const createdItems: Item[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const values = parseCSVLine(lines[i]);
-      if (values.length === 0 || (values.length === 1 && !values[0])) continue;
-
-      const itemData: Partial<Item> = {};
-      const customFieldData: Record<string, string | number> = {};
-
-      headers.forEach((header, index) => {
-        const value = values[index] || '';
-
-        if (skipColumns.includes(header)) return;
-
-        const knownField = knownColumnMap[header];
-        if (knownField) {
-          if (knownField === 'tags') {
-            // Parse comma-separated tags
-            itemData.tags = value ? value.split(',').map(t => t.trim()).filter(Boolean) : [];
-          } else if (knownField === 'quantity' || knownField === 'weight') {
-            const num = parseFloat(value);
-            if (!isNaN(num)) {
-              (itemData as Record<string, number>)[knownField] = num;
-            }
-          } else {
-            (itemData as Record<string, string>)[knownField] = value;
-          }
-        } else {
-          // Unknown column -> custom field
-          const key = header.toLowerCase().replace(/\s+/g, '_');
-          if (value) {
-            customFieldData[key] = value;
-          }
-        }
-      });
-
-      // Add custom fields to item data
-      if (Object.keys(customFieldData).length > 0) {
-        itemData.custom_fields = customFieldData;
-      }
-
-      // Only create item if it has a name and passes duplicate check
-      if (itemData.name) {
-        // Skip if duplicate checking is enabled and name already exists
-        if (existingNames && existingNames.has(itemData.name.toLowerCase())) {
-          continue;
-        }
+    const totalRows = lines.length - 1;
+    let completed = 0;
+    setImportProgress({ label: 'Importing items', total: totalRows, completed: 0 });
+    try {
+      for (let i = 1; i < lines.length; i++) {
         try {
-          const createdItem = await api.createItem(itemData);
-          createdItems.push(createdItem);
-        } catch (error) {
-          console.error('Error creating item:', error, itemData);
+          const values = parseCSVLine(lines[i]);
+          if (values.length === 0 || (values.length === 1 && !values[0])) continue;
+
+          const itemData: Partial<Item> = {};
+          const customFieldData: Record<string, string | number> = {};
+
+          headers.forEach((header, index) => {
+            const value = values[index] || '';
+
+            if (skipColumns.includes(header)) return;
+
+            const knownField = knownColumnMap[header];
+            if (knownField) {
+              if (knownField === 'tags') {
+                // Parse comma-separated tags
+                itemData.tags = value ? value.split(',').map(t => t.trim()).filter(Boolean) : [];
+              } else if (knownField === 'quantity' || knownField === 'weight') {
+                const num = parseFloat(value);
+                if (!isNaN(num)) {
+                  (itemData as Record<string, number>)[knownField] = num;
+                }
+              } else {
+                (itemData as Record<string, string>)[knownField] = value;
+              }
+            } else {
+              // Unknown column -> custom field
+              const key = header.toLowerCase().replace(/\s+/g, '_');
+              if (value) {
+                customFieldData[key] = value;
+              }
+            }
+          });
+
+          // Add custom fields to item data
+          if (Object.keys(customFieldData).length > 0) {
+            itemData.custom_fields = customFieldData;
+          }
+
+          // Only create item if it has a name and passes duplicate check
+          if (itemData.name) {
+            // Skip if duplicate checking is enabled and name already exists
+            if (existingNames && existingNames.has(itemData.name.toLowerCase())) {
+              continue;
+            }
+            try {
+              const createdItem = await api.createItem(itemData);
+              createdItems.push(createdItem);
+            } catch (error) {
+              console.error('Error creating item:', error, itemData);
+            }
+          }
+        } finally {
+          completed++;
+          setImportProgress({ label: 'Importing items', total: totalRows, completed });
         }
       }
+    } finally {
+      setImportProgress(null);
     }
 
     // Add created items to state
@@ -1920,6 +1954,25 @@ export default function App({ user, onLogout }: AppProps) {
           onConfirm={confirmModal.onConfirm}
           onCancel={() => setConfirmModal(null)}
         />
+      )}
+
+      {/* Import Progress Modal */}
+      {importProgress && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-sepia-900 rounded-lg shadow-xl max-w-sm w-full mx-4 p-6">
+            <p className="text-gray-700 dark:text-sepia-200 mb-3 text-center">
+              {importProgress.label}… ({importProgress.completed} / {importProgress.total})
+            </p>
+            <div className="w-full bg-gray-200 dark:bg-sepia-800 rounded-full h-2.5 overflow-hidden">
+              <div
+                className="bg-orange-500 h-2.5 rounded-full transition-all duration-150"
+                style={{
+                  width: `${importProgress.total > 0 ? Math.min(100, Math.round((importProgress.completed / importProgress.total) * 100)) : 100}%`
+                }}
+              />
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Import Mode Modal */}
