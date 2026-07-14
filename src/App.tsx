@@ -906,15 +906,19 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   // Same name-based matching CSV import uses, applied to already-parsed backup items.
+  // Case-sensitive (trimmed only) - two items whose names differ only by
+  // letter case are treated as distinct, since real inventories can
+  // legitimately contain both (e.g. "Yonex SV95" and "yonex sv95" as two
+  // separate physical items).
   const analyzeItemsForDuplicates = (candidateItems: Partial<Item>[]): { totalCount: number; duplicateCount: number; duplicateNames: string[]; newNames: string[] } => {
-    const existingNames = new Set(items.map(item => item.name.trim().toLowerCase()));
+    const existingNames = new Set(items.map(item => item.name.trim()));
     const duplicateNames: string[] = [];
     const newNames: string[] = [];
 
     for (const itemData of candidateItems) {
       const name = itemData.name?.trim();
       if (!name) continue;
-      if (existingNames.has(name.toLowerCase())) {
+      if (existingNames.has(name)) {
         duplicateNames.push(name);
       } else {
         newNames.push(name);
@@ -925,7 +929,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const importFromJson = async (backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] }, skipDuplicates: boolean = false) => {
-    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim().toLowerCase())) : null;
+    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim())) : null;
     const backupItems = backup.items || [];
 
     const createdItems: Item[] = [];
@@ -935,7 +939,7 @@ export default function App({ user, onLogout }: AppProps) {
       for (const itemData of backupItems) {
         try {
           const name = itemData.name?.trim();
-          if (existingNames && name && existingNames.has(name.toLowerCase())) {
+          if (existingNames && name && existingNames.has(name)) {
             continue;
           }
           try {
@@ -1036,7 +1040,7 @@ export default function App({ user, onLogout }: AppProps) {
     const nameIndex = headers.findIndex(h => h === 'item' || h === 'name');
     if (nameIndex === -1) return { totalCount: lines.length - 1, duplicateCount: 0, duplicateNames: [], newNames: [] };
 
-    const existingNames = new Set(items.map(item => item.name.trim().toLowerCase()));
+    const existingNames = new Set(items.map(item => item.name.trim()));
     const duplicateNames: string[] = [];
     const newNames: string[] = [];
 
@@ -1045,7 +1049,7 @@ export default function App({ user, onLogout }: AppProps) {
       if (values.length === 0 || (values.length === 1 && !values[0])) continue;
       const name = values[nameIndex]?.trim();
       if (name) {
-        if (existingNames.has(name.toLowerCase())) {
+        if (existingNames.has(name)) {
           duplicateNames.push(name);
         } else {
           newNames.push(name);
@@ -1084,7 +1088,7 @@ export default function App({ user, onLogout }: AppProps) {
     }
 
     // Get existing names for duplicate check
-    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim().toLowerCase())) : null;
+    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim())) : null;
 
     const text = await file.text();
     const lines = text.split('\n').filter(line => line.trim());
@@ -1193,7 +1197,7 @@ export default function App({ user, onLogout }: AppProps) {
           // Only create item if it has a name and passes duplicate check
           if (itemData.name) {
             // Skip if duplicate checking is enabled and name already exists
-            if (existingNames && existingNames.has(itemData.name.toLowerCase())) {
+            if (existingNames && existingNames.has(itemData.name)) {
               continue;
             }
             try {
