@@ -1253,6 +1253,34 @@ export default function App({ user, onLogout }: AppProps) {
             >
               Help
             </button>
+            <button
+              onClick={() => setIsColumnsVisible(!isColumnsVisible)}
+              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+            >
+              Columns
+            </button>
+            <button
+              onClick={() => setIsFiltersVisible(!isFiltersVisible)}
+              className="flex items-center gap-2 text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+            >
+              <span>Filters</span>
+              {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
+                <span className="bg-orange-500 text-white px-2 py-0.5 rounded-full text-sm">
+                  {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
+                    .filter(Boolean).length}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => {
+                const newValue = !darkMode;
+                setDarkMode(newValue);
+                localStorage.setItem('inventory-dark-mode', String(newValue));
+              }}
+              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
+            >
+              {darkMode ? 'Light' : 'Dark'}
+            </button>
             <div className="relative">
               <button
                 onClick={() => setShowImportExportMenu(!showImportExportMenu)}
@@ -1262,7 +1290,7 @@ export default function App({ user, onLogout }: AppProps) {
                 <span className="text-xl leading-none">&#9776;</span>
               </button>
               {showImportExportMenu && (
-                <div className="absolute left-0 top-full mt-2 w-44 p-2 border rounded-lg shadow-lg bg-white dark:bg-sepia-900 dark:border-sepia-700 flex flex-col gap-1 z-10">
+                <div className="absolute right-0 top-full mt-2 w-44 p-2 border rounded-lg shadow-lg bg-white dark:bg-sepia-900 dark:border-sepia-700 flex flex-col gap-1 z-10">
                   <button
                     onClick={() => {
                       fileInputRef.current?.click();
@@ -1304,34 +1332,6 @@ export default function App({ user, onLogout }: AppProps) {
                 </div>
               )}
             </div>
-            <button
-              onClick={() => setIsColumnsVisible(!isColumnsVisible)}
-              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-            >
-              Columns
-            </button>
-            <button
-              onClick={() => setIsFiltersVisible(!isFiltersVisible)}
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-            >
-              <span>Filters</span>
-              {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                <span className="bg-orange-500 text-white px-2 py-0.5 rounded-full text-sm">
-                  {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
-                    .filter(Boolean).length}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => {
-                const newValue = !darkMode;
-                setDarkMode(newValue);
-                localStorage.setItem('inventory-dark-mode', String(newValue));
-              }}
-              className="text-gray-600 hover:text-gray-800 dark:text-sepia-400 dark:hover:text-sepia-200"
-            >
-              {darkMode ? 'Light' : 'Dark'}
-            </button>
             <div className="flex items-center gap-3 pl-4 border-l border-gray-200 dark:border-sepia-700">
               <span
                 className="text-sm text-gray-500 dark:text-sepia-400 max-w-[12rem] truncate"
