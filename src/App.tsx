@@ -73,7 +73,9 @@ export default function App({ user, onLogout }: AppProps) {
   } | null>(null);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [importAddModeInfo, setImportAddModeInfo] = useState<{
-    file: File;
+    source: 'csv' | 'json';
+    file?: File;
+    backup?: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] };
     totalCount: number;
     duplicateCount: number;
     duplicateNames: string[];
@@ -902,9 +904,34 @@ export default function App({ user, onLogout }: AppProps) {
     URL.revokeObjectURL(url);
   };
 
-  const importFromJson = async (backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] }) => {
+  // Same name-based matching CSV import uses, applied to already-parsed backup items.
+  const analyzeItemsForDuplicates = (candidateItems: Partial<Item>[]): { totalCount: number; duplicateCount: number; duplicateNames: string[]; newNames: string[] } => {
+    const existingNames = new Set(items.map(item => item.name.trim().toLowerCase()));
+    const duplicateNames: string[] = [];
+    const newNames: string[] = [];
+
+    for (const itemData of candidateItems) {
+      const name = itemData.name?.trim();
+      if (!name) continue;
+      if (existingNames.has(name.toLowerCase())) {
+        duplicateNames.push(name);
+      } else {
+        newNames.push(name);
+      }
+    }
+
+    return { totalCount: candidateItems.length, duplicateCount: duplicateNames.length, duplicateNames, newNames };
+  };
+
+  const importFromJson = async (backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] }, skipDuplicates: boolean = false) => {
+    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim().toLowerCase())) : null;
+
     const createdItems: Item[] = [];
     for (const itemData of backup.items || []) {
+      const name = itemData.name?.trim();
+      if (existingNames && name && existingNames.has(name.toLowerCase())) {
+        continue;
+      }
       try {
         const createdItem = await api.createItem(itemData);
         createdItems.push(createdItem);
@@ -949,19 +976,17 @@ export default function App({ user, onLogout }: AppProps) {
       return;
     }
 
-    const itemCount = backup.items.length;
-    const fieldCount = backup.customFields?.length || 0;
-
-    setConfirmModal({
-      title: 'Import Backup',
-      message: `This will add ${itemCount} item${itemCount === 1 ? '' : 's'}${fieldCount ? ` and ${fieldCount} custom field definition${fieldCount === 1 ? '' : 's'}` : ''} from the backup file. Existing items are not affected.`,
-      confirmText: 'Import',
-      confirmStyle: 'primary',
-      onConfirm: () => {
-        importFromJson(backup);
-        setConfirmModal(null);
-      },
+    const analysis = analyzeItemsForDuplicates(backup.items);
+    setImportAddModeInfo({
+      source: 'json',
+      backup,
+      totalCount: analysis.totalCount,
+      duplicateCount: analysis.duplicateCount,
+      duplicateNames: analysis.duplicateNames,
+      newNames: analysis.newNames,
     });
+    setShowDuplicatesList(false);
+    setShowNewItemsList(false);
   };
 
   // Helper to parse CSV and get item names for duplicate detection
@@ -1037,7 +1062,7 @@ export default function App({ user, onLogout }: AppProps) {
     }
 
     // Get existing names for duplicate check
-    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.toLowerCase())) : null;
+    const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim().toLowerCase())) : null;
 
     const text = await file.text();
     const lines = text.split('\n').filter(line => line.trim());
@@ -1194,6 +1219,7 @@ export default function App({ user, onLogout }: AppProps) {
       // Analyze CSV for duplicates
       const analysis = await analyzeCSVForDuplicates(pendingImportFile);
       setImportAddModeInfo({
+        source: 'csv',
         file: pendingImportFile,
         totalCount: analysis.totalCount,
         duplicateCount: analysis.duplicateCount,
@@ -1208,7 +1234,11 @@ export default function App({ user, onLogout }: AppProps) {
 
   const handleAddModeSelect = (skipDuplicates: boolean) => {
     if (!importAddModeInfo) return;
-    importFromCsv(importAddModeInfo.file, 'add', skipDuplicates);
+    if (importAddModeInfo.source === 'csv' && importAddModeInfo.file) {
+      importFromCsv(importAddModeInfo.file, 'add', skipDuplicates);
+    } else if (importAddModeInfo.source === 'json' && importAddModeInfo.backup) {
+      importFromJson(importAddModeInfo.backup, skipDuplicates);
+    }
     setImportAddModeInfo(null);
     setShowDuplicatesList(false);
     setShowNewItemsList(false);
@@ -1945,7 +1975,7 @@ export default function App({ user, onLogout }: AppProps) {
             </div>
             <div className="p-4 space-y-4 overflow-y-auto flex-1">
               <p className="text-gray-600">
-                Found {importAddModeInfo.totalCount} items in CSV.
+                Found {importAddModeInfo.totalCount} items to import.
                 {importAddModeInfo.duplicateCount > 0 ? (
                   <span className="block mt-1 text-amber-600">
                     {importAddModeInfo.duplicateCount} item{importAddModeInfo.duplicateCount !== 1 ? 's have' : ' has'} the same name as existing items.
