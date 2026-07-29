@@ -9,7 +9,13 @@ interface TypeaheadInputProps {
   name?: string;
   className?: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
-  onSubmit?: () => void; // Called when Enter is pressed (after selecting suggestion or if no suggestions)
+  onSubmit?: () => void; // Enter with text in the field (commit this value)
+  onEmptyEnter?: () => void; // Enter with the field empty — used for the tags
+                             // field's "double Enter saves the item"
+  // Whether adopting a highlighted suggestion with Enter should also commit.
+  // True for the tag inputs (pick a tag, it's added). False for plain fields,
+  // where Enter means "save the item" and shouldn't fire on suggestion pick.
+  submitOnSuggestionSelect?: boolean;
 }
 
 export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
@@ -21,10 +27,15 @@ export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
   name,
   className,
   inputRef,
-  onSubmit
+  onSubmit,
+  onEmptyEnter,
+  submitOnSuggestionSelect = true
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  // -1 means "nothing highlighted": Enter commits exactly what was typed
+  // rather than silently swapping in the first suggestion. Arrow keys (or
+  // Tab) opt into a suggestion explicitly.
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const internalInputRef = useRef<HTMLInputElement>(null);
   const actualInputRef = inputRef || internalInputRef;
@@ -39,7 +50,7 @@ export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
 
   // Reset highlighted index when suggestions change
   useEffect(() => {
-    setHighlightedIndex(0);
+    setHighlightedIndex(-1);
   }, [filteredSuggestions.length]);
 
   // Close dropdown when clicking outside
@@ -57,14 +68,21 @@ export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
     // Handle Enter key specially - for tag inputs or form submission
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (isOpen && filteredSuggestions.length > 0 && filteredSuggestions[highlightedIndex]) {
-        // Select the highlighted suggestion
-        onChange(filteredSuggestions[highlightedIndex]);
+      const highlighted = isOpen && highlightedIndex >= 0
+        ? filteredSuggestions[highlightedIndex]
+        : undefined;
+
+      if (highlighted) {
+        // User explicitly arrowed onto a suggestion — adopt it
+        onChange(highlighted);
+        setIsOpen(false);
+        if (submitOnSuggestionSelect) onSubmit?.();
+      } else if (value.trim()) {
+        // Commit the value exactly as typed
         setIsOpen(false);
         onSubmit?.();
-      } else if (value.trim()) {
-        // No suggestions open, call onSubmit with current value (for tag adding)
-        onSubmit?.();
+      } else {
+        onEmptyEnter?.();
       }
       return;
     }
@@ -93,12 +111,16 @@ export const TypeaheadInput: React.FC<TypeaheadInputProps> = ({
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setHighlightedIndex(prev => prev > 0 ? prev - 1 : 0);
+        // Arrowing back past the first suggestion releases the highlight and
+        // returns to whatever the user typed
+        setHighlightedIndex(prev => prev > -1 ? prev - 1 : -1);
         break;
       case 'Tab':
-        // Select on tab if there's a highlighted suggestion
-        if (filteredSuggestions[highlightedIndex]) {
-          onChange(filteredSuggestions[highlightedIndex]);
+        // Tab is the "accept the suggestion" key — with nothing explicitly
+        // highlighted it completes to the first (best) match
+        {
+          const suggestion = filteredSuggestions[highlightedIndex >= 0 ? highlightedIndex : 0];
+          if (suggestion) onChange(suggestion);
         }
         setIsOpen(false);
         break;

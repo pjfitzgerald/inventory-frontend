@@ -65,6 +65,11 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
   const [tagInput, setTagInput] = useState('');
   const editNameRef = useRef<HTMLInputElement>(null);
   const tagInputRef = useRef<HTMLInputElement>(null);
+  const editFormRef = useRef<HTMLFormElement>(null);
+
+  // Typeahead fields swallow Enter before it reaches the form, so they submit
+  // it explicitly — Enter from any field in the edit form saves the item.
+  const submitEditForm = () => editFormRef.current?.requestSubmit();
 
   // Expose methods to parent via ref
   useImperativeHandle(ref, () => ({
@@ -355,6 +360,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
             <div className={`p-3 sm:p-4 ${darkMode ? 'bg-sepia-800' : 'bg-gray-50'}`}>
               {editingId === item.id && editedItem ? (
                 <form
+                  ref={editFormRef}
                   onSubmit={handleSubmit}
                   className="space-y-3 sm:space-y-4"
                 >
@@ -398,6 +404,9 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         onChange={(value) => setEditedItem({ ...editedItem, current_location: value })}
                         suggestions={locationSuggestions}
                         darkMode={darkMode}
+                        submitOnSuggestionSelect={false}
+                        onSubmit={submitEditForm}
+                        onEmptyEnter={submitEditForm}
                       />
                     </div>
                     <div>
@@ -408,6 +417,9 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         onChange={(value) => setEditedItem({ ...editedItem, intended_location: value })}
                         suggestions={locationSuggestions}
                         darkMode={darkMode}
+                        submitOnSuggestionSelect={false}
+                        onSubmit={submitEditForm}
+                        onEmptyEnter={submitEditForm}
                       />
                     </div>
                     <div>
@@ -418,6 +430,9 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         onChange={(value) => setEditedItem({ ...editedItem, owner: value })}
                         suggestions={ownerSuggestions}
                         darkMode={darkMode}
+                        submitOnSuggestionSelect={false}
+                        onSubmit={submitEditForm}
+                        onEmptyEnter={submitEditForm}
                       />
                     </div>
                     <div>
@@ -456,6 +471,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                           placeholder="Add tag..."
                           darkMode={darkMode}
                           onSubmit={addTag}
+                          onEmptyEnter={submitEditForm}
                         />
                       </div>
                       <button

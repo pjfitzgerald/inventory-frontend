@@ -9,6 +9,11 @@ import {
 
 type Mode = 'login' | 'signup' | 'forgot';
 
+// Mirrors User::PASSWORD_MIN_LENGTH in the API. This is only a hint for the
+// browser's own validation — the server enforces the real rules (length,
+// common-password blocklist, no email fragments) and its errors are shown.
+const PASSWORD_MIN_LENGTH = 10;
+
 interface AuthScreenProps {
   // Called once a session is established (login only — signup and password
   // reset require clicking an emailed link before login is allowed).
@@ -194,14 +199,17 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                   id="auth-password"
                   type="password"
                   required
-                  minLength={mode === 'signup' ? 8 : undefined}
+                  minLength={mode === 'signup' ? PASSWORD_MIN_LENGTH : undefined}
                   autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={inputClass}
                 />
                 {mode === 'signup' && (
-                  <p className="text-xs text-gray-400 mt-1">At least 8 characters.</p>
+                  <p className="text-xs text-gray-400 mt-1">
+                    At least {PASSWORD_MIN_LENGTH} characters. Avoid common passwords
+                    and anything based on your email address.
+                  </p>
                 )}
               </div>
             )}

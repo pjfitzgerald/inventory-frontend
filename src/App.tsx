@@ -290,12 +290,33 @@ export default function App({ user, onLogout }: AppProps) {
     setVisibleColumns(prev => prev.filter(col => col !== key));
   };
 
+  // Submit the add-item form the same way the Add Item button does, so the
+  // browser's own validation (name is required) still runs. Used by the
+  // global Enter shortcut and by Enter inside the form's typeahead fields,
+  // which swallow the keypress before it can reach the form.
+  const submitAddItemForm = () => {
+    const form = document.querySelector('form[data-add-item-form]') as HTMLFormElement | null;
+    form?.requestSubmit();
+  };
+
   // Keyboard navigation handler
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     // Don't handle shortcuts when typing in input fields (except for specific keys)
     const target = e.target as HTMLElement;
     const isInInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
     const isInEditMode = itemListRef.current?.isEditing();
+
+    // A confirm modal owns the keyboard while it's open: it handles
+    // Enter/Space (confirm) and Tab (cycle buttons) itself, so nothing else
+    // on the page should react. Escape still cancels from anywhere in case
+    // focus somehow left the modal.
+    if (confirmModal) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setConfirmModal(null);
+      }
+      return;
+    }
 
     // Ctrl/Cmd + F: Focus search
     if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
@@ -326,12 +347,6 @@ export default function App({ user, onLogout }: AppProps) {
       // If in any input, just blur it first (exit input mode)
       if (isInInput) {
         (target as HTMLInputElement).blur();
-        return;
-      }
-
-      // If confirm modal is open, close it
-      if (confirmModal) {
-        setConfirmModal(null);
         return;
       }
 
@@ -382,11 +397,7 @@ export default function App({ user, onLogout }: AppProps) {
     if (e.key === 'Enter' && !isInInput) {
       if (isAddingItem) {
         e.preventDefault();
-        // Trigger form submission programmatically
-        const form = document.querySelector('form[data-add-item-form]') as HTMLFormElement;
-        if (form) {
-          form.requestSubmit();
-        }
+        submitAddItemForm();
         return;
       }
       if (isInEditMode) {
@@ -516,19 +527,11 @@ export default function App({ user, onLogout }: AppProps) {
       return;
     }
 
-    // d or Delete: Delete selected item
+    // d or Delete: Delete selected item (routes through requestDeleteItem,
+    // which raises the confirmation — same path as the row Delete buttons)
     if (e.key === 'd' || e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      setConfirmModal({
-        title: 'Delete Item',
-        message: 'Are you sure you want to delete this item? This action cannot be undone.',
-        confirmText: 'Delete',
-        confirmStyle: 'danger',
-        onConfirm: () => {
-          itemListRef.current?.deleteSelected();
-          setConfirmModal(null);
-        }
-      });
+      itemListRef.current?.deleteSelected();
       return;
     }
 
@@ -626,6 +629,26 @@ export default function App({ user, onLogout }: AppProps) {
     } catch (error) {
       console.error('Error deleting item:', error);
     }
+  };
+
+  // Single confirmation path for deleting one item — used by the row Delete
+  // buttons (where a mis-tap on mobile was previously destructive with no way
+  // back) and by the 'd' shortcut. The modal focuses Delete, so the keyboard
+  // flow is d → Enter.
+  const requestDeleteItem = (id: number) => {
+    const item = items.find(i => i.id === id);
+    setConfirmModal({
+      title: 'Delete Item',
+      message: item
+        ? `Delete "${item.name}"? This action cannot be undone.`
+        : 'Are you sure you want to delete this item? This action cannot be undone.',
+      confirmText: 'Delete',
+      confirmStyle: 'danger',
+      onConfirm: () => {
+        handleDeleteItem(id);
+        setConfirmModal(null);
+      }
+    });
   };
 
   const handleUpdateItem = async (updatedItem: Item) => {
@@ -1723,6 +1746,9 @@ export default function App({ user, onLogout }: AppProps) {
                       suggestions={locations}
                       placeholder="Current Location"
                       darkMode={darkMode}
+                      submitOnSuggestionSelect={false}
+                      onSubmit={submitAddItemForm}
+                      onEmptyEnter={submitAddItemForm}
                     />
                     <TypeaheadInput
                       name="intended_location"
@@ -1731,6 +1757,9 @@ export default function App({ user, onLogout }: AppProps) {
                       suggestions={[...new Set([...locations, ...intendedLocations])]}
                       placeholder="Intended Location"
                       darkMode={darkMode}
+                      submitOnSuggestionSelect={false}
+                      onSubmit={submitAddItemForm}
+                      onEmptyEnter={submitAddItemForm}
                     />
                     <TypeaheadInput
                       name="owner"
@@ -1739,6 +1768,9 @@ export default function App({ user, onLogout }: AppProps) {
                       suggestions={owners}
                       placeholder="Owner"
                       darkMode={darkMode}
+                      submitOnSuggestionSelect={false}
+                      onSubmit={submitAddItemForm}
+                      onEmptyEnter={submitAddItemForm}
                     />
                   </div>
                   <select
@@ -1769,6 +1801,7 @@ export default function App({ user, onLogout }: AppProps) {
                           placeholder="Add tags (press Enter)"
                           darkMode={darkMode}
                           onSubmit={addNewItemTag}
+                          onEmptyEnter={submitAddItemForm}
                         />
                       </div>
                       <button
@@ -1889,7 +1922,7 @@ export default function App({ user, onLogout }: AppProps) {
               locationSuggestions={[...new Set([...locations, ...intendedLocations])]}
               ownerSuggestions={owners}
               tagSuggestions={allTags}
-              onDelete={handleDeleteItem}
+              onDelete={requestDeleteItem}
               onUpdate={handleUpdateItem}
               onToggleSelect={handleToggleSelect}
             />
@@ -1955,6 +1988,7 @@ export default function App({ user, onLogout }: AppProps) {
           message={confirmModal.message}
           confirmText={confirmModal.confirmText}
           confirmStyle={confirmModal.confirmStyle}
+          darkMode={darkMode}
           onConfirm={confirmModal.onConfirm}
           onCancel={() => setConfirmModal(null)}
         />

@@ -20,7 +20,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
     { key: 'Space', description: 'Expand/collapse selected item details' },
     { key: 'e', description: 'Edit selected item (or bulk edit if multiple selected)' },
     { key: 't', description: 'Add tags to selected item' },
-    { key: 'd / Delete', description: 'Delete selected item' },
+    { key: 'd / Delete', description: 'Delete selected item (Enter confirms, Esc cancels)' },
+    { key: 'Enter', description: 'In add/edit form: save the item. In the tags field: add the tag, then Enter again to save' },
     { key: 'a', description: 'Toggle add new item form' },
     { key: 'c', description: 'Clear add item form (with confirmation)' },
     { key: 'f', description: 'Toggle filters panel' },
@@ -63,6 +64,14 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
       title: 'Backup Export/Import',
       description: 'Click "Export Backup" to download every item plus your custom field definitions (labels and types) as a JSON file - unlike CSV, nothing is filtered and no data is lost in the round trip. Use "Import Backup" to add the contents of a backup file back in (e.g. when moving to a new server); existing items are left untouched.'
     },
+    {
+      title: 'Command-line client',
+      description: 'There is a standalone CLI for the same inventory - a single Ruby script with no dependencies, so it just needs downloading and marking executable. Useful for scripting, bulk edits, and piping items into other tools.',
+      link: {
+        href: 'https://github.com/pjfitzgerald/inventory-api#the-inventory-cli',
+        label: 'Setup and usage guide'
+      }
+    },
   ];
 
   return (
@@ -98,10 +107,20 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
           <div>
             <h3 className={`font-semibold mb-3 ${darkMode ? 'text-sepia-200' : 'text-gray-700'}`}>Features</h3>
             <div className="space-y-4">
-              {features.map(({ title, description }) => (
+              {features.map(({ title, description, link }) => (
                 <div key={title}>
                   <h4 className={`font-medium ${darkMode ? 'text-sepia-100' : 'text-gray-800'}`}>{title}</h4>
                   <p className={`text-sm ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>{description}</p>
+                  {link && (
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`text-sm underline ${darkMode ? 'text-sepia-300 hover:text-sepia-100' : 'text-orange-600 hover:text-orange-800'}`}
+                    >
+                      {link.label} &rarr;
+                    </a>
+                  )}
                 </div>
               ))}
             </div>

@@ -1,3 +1,8 @@
 node_modules
 package-lock.json
 /dist
+
+# Local environment files — never commit real secrets.
+.env
+.env.*
+!.env.example
