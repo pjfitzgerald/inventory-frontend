@@ -10,6 +10,9 @@ interface ItemListProps {
   customFields: CustomFieldDefinition[];
   isAddingItem?: boolean;
   darkMode?: boolean;
+  // False when the user is a viewer on a shared inventory: rows stay readable
+  // and expandable, but nothing offers to change them.
+  canEdit?: boolean;
   // Typeahead suggestions
   locationSuggestions?: string[];
   ownerSuggestions?: string[];
@@ -58,7 +61,7 @@ const formatCellValue = (item: Item, field: keyof Item | string, customFields: C
 };
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, locationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, canEdit = true, locationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -87,6 +90,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       }
     },
     toggleEdit: () => {
+      if (!canEdit) return;
       const item = items[selectedIndex];
       if (item) {
         if (editingId === item.id) {
@@ -103,6 +107,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       }
     },
     focusTags: () => {
+      if (!canEdit) return;
       const item = items[selectedIndex];
       if (item) {
         // Open edit mode and focus tags input
@@ -113,6 +118,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       }
     },
     deleteSelected: () => {
+      if (!canEdit) return;
       const item = items[selectedIndex];
       if (item) {
         onDelete(item.id);
@@ -283,7 +289,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   )}
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                  {expandedId === item.id && (
+                  {canEdit && expandedId === item.id && (
                     <button
                       onClick={(e) => handleEdit(item, e)}
                       className={`px-2 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-500 hover:text-orange-600'}`}
@@ -291,15 +297,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       {editingId === item.id ? 'Cancel' : 'Edit'}
                     </button>
                   )}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete(item.id);
-                    }}
-                    className="px-2 py-1 text-red-600 hover:text-red-700 text-sm"
-                  >
-                    Delete
-                  </button>
+                  {canEdit && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(item.id);
+                      }}
+                      className="px-2 py-1 text-red-600 hover:text-red-700 text-sm"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -334,7 +342,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                 })}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                {expandedId === item.id && (
+                {canEdit && expandedId === item.id && (
                   <button
                     onClick={(e) => handleEdit(item, e)}
                     className={`px-3 py-1 text-sm ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-500 hover:text-orange-600'}`}
@@ -342,15 +350,17 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     {editingId === item.id ? 'Cancel' : 'Edit'}
                   </button>
                 )}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(item.id);
-                  }}
-                  className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
-                >
-                  Delete
-                </button>
+                {canEdit && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(item.id);
+                    }}
+                    className="px-3 py-1 text-red-600 hover:text-red-700 text-sm"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           </div>

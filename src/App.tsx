@@ -6,8 +6,15 @@ import { HelpModal } from './components/HelpModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CustomFieldsModal } from './components/CustomFieldsModal';
 import { TypeaheadInput } from './components/TypeaheadInput';
-import { api, Item, CustomFieldDefinition } from './services/api';
+import { InventorySwitcher } from './components/InventorySwitcher';
+import { ShareInventoryModal } from './components/ShareInventoryModal';
+import { api, Item, CustomFieldDefinition, setActiveInventoryId as setApiInventoryId } from './services/api';
+import { Inventory, inventories as inventoriesApi } from './services/inventories';
 import { User } from './services/auth';
+
+// The inventory the user was last looking at, so a reload doesn't dump them
+// back in their personal one mid-task.
+const ACTIVE_INVENTORY_KEY = 'inventory-active-id';
 
 interface AppProps {
   user: User;
@@ -16,6 +23,14 @@ interface AppProps {
 
 export default function App({ user, onLogout }: AppProps) {
   const [items, setItems] = useState<Item[]>([]);
+  // Inventories the account can reach, and which one is on screen. Null means
+  // the personal inventory — the API's default when no inventory is named.
+  const [inventoryList, setInventoryList] = useState<Inventory[]>([]);
+  const [activeInventoryId, setActiveInventoryId] = useState<number | null>(() => {
+    const saved = localStorage.getItem(ACTIVE_INVENTORY_KEY);
+    return saved ? Number(saved) : null;
+  });
+  const [shareModalMode, setShareModalMode] = useState<'manage' | 'create' | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
@@ -149,9 +164,59 @@ export default function App({ user, onLogout }: AppProps) {
   const allTags = useMemo(() => [...new Set(items.flatMap(item => item.tags || []))] as string[], [items]);
   const statuses = ['Keep', 'Sell', 'Discard'];
 
-    useEffect(() => {
-    fetchItems();
+  const activeInventory = useMemo(
+    () => inventoryList.find(inventory => inventory.id === activeInventoryId) ?? null,
+    [inventoryList, activeInventoryId]
+  );
+  // Viewers can read everything in a shared inventory but change nothing.
+  // Until the inventory list has loaded, assume edit access — the personal
+  // inventory is the common case and the API is the real gate anyway.
+  const canEdit = activeInventory ? activeInventory.role !== 'viewer' : true;
+
+  // Point item requests at the selected inventory before anything fetches.
+  // Null means the personal one, which is also the API's default.
+  useEffect(() => {
+    setApiInventoryId(activeInventoryId);
+  }, [activeInventoryId]);
+
+  // Load the inventory list once, and settle on which one is active: the one
+  // remembered from last time if it is still reachable, otherwise personal.
+  const loadInventories = useCallback(async (select?: Inventory | null) => {
+    try {
+      const list = await inventoriesApi.list();
+      setInventoryList(list);
+
+      const personalId = list.find(inventory => inventory.personal)?.id ?? null;
+
+      setActiveInventoryId(current => {
+        // An explicit choice wins; `null` means "back to personal", which is
+        // where deleting or leaving an inventory lands you.
+        if (select !== undefined) return select ? select.id : personalId;
+        if (current !== null && list.some(inventory => inventory.id === current)) return current;
+        // Either nothing chosen yet, or the remembered inventory is gone
+        // (deleted, or access removed) — fall back to personal.
+        return personalId;
+      });
+    } catch (error) {
+      // Sharing is additive: if the list can't be fetched the app still works
+      // against the personal inventory, which is what a null id means.
+      console.error('Error fetching inventories:', error);
+    }
   }, []);
+
+  useEffect(() => {
+    loadInventories();
+  }, [loadInventories]);
+
+  // Persist the selection, and refetch whenever it changes.
+  useEffect(() => {
+    if (activeInventoryId === null) {
+      localStorage.removeItem(ACTIVE_INVENTORY_KEY);
+    } else {
+      localStorage.setItem(ACTIVE_INVENTORY_KEY, String(activeInventoryId));
+    }
+    fetchItems();
+  }, [activeInventoryId]);
   
   useEffect(() => {
     let filtered = items;
@@ -538,6 +603,7 @@ export default function App({ user, onLogout }: AppProps) {
     // a: Toggle add item form (focus name field when opening)
     if (e.key === 'a') {
       e.preventDefault();
+      if (!canEdit) return;
       if (isAddingItem) {
         setIsAddingItem(false);
       } else {
@@ -614,6 +680,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const handleAddItem = async (itemData: Partial<Item>) => {
+    if (!canEdit) return;
     try {
       const createdItem = await api.createItem(itemData);
       setItems([createdItem, ...items]);
@@ -623,6 +690,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const handleDeleteItem = async (id: number) => {
+    if (!canEdit) return;
     try {
       await api.deleteItem(id);
       setItems(items.filter(item => item.id !== id));
@@ -636,6 +704,7 @@ export default function App({ user, onLogout }: AppProps) {
   // back) and by the 'd' shortcut. The modal focuses Delete, so the keyboard
   // flow is d → Enter.
   const requestDeleteItem = (id: number) => {
+    if (!canEdit) return;
     const item = items.find(i => i.id === id);
     setConfirmModal({
       title: 'Delete Item',
@@ -652,6 +721,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const handleUpdateItem = async (updatedItem: Item) => {
+    if (!canEdit) return;
     try {
       const updated = await api.updateItem(updatedItem.id, updatedItem);
       setItems(prev => prev.map(item => item.id === updated.id ? updated : item));
@@ -779,6 +849,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const handleBulkEdit = async (changes: Partial<Record<keyof Item, { operation: string; value: string | number | string[] }>>) => {
+    if (!canEdit) return;
     const selectedItems = items.filter(item => selectedIds.has(item.id));
 
     for (const item of selectedItems) {
@@ -952,6 +1023,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const importFromJson = async (backup: { items?: Partial<Item>[]; customFields?: CustomFieldDefinition[] }, skipDuplicates: boolean = false) => {
+    if (!canEdit) return;
     const existingNames = skipDuplicates ? new Set(items.map(item => item.name.trim())) : null;
     const backupItems = backup.items || [];
 
@@ -1089,6 +1161,7 @@ export default function App({ user, onLogout }: AppProps) {
   };
 
   const importFromCsv = async (file: File, mode: 'add' | 'replace', skipDuplicates: boolean = false) => {
+    if (!canEdit) return;
     // If replace mode, delete all existing items first
     if (mode === 'replace') {
       let deleted = 0;
@@ -1313,9 +1386,19 @@ export default function App({ user, onLogout }: AppProps) {
       <div className="max-w-6xl mx-auto w-full flex flex-col flex-1 min-h-0">
         {/* Header Section */}
         <div className="mb-4 flex justify-between items-center flex-shrink-0">
-          <h1 style={{ fontFamily: "'Pacifico', cursive" }} className={`text-xl sm:text-2xl ${darkMode ? 'text-sepia-200' : 'text-gray-700'}`}>
-            inventory
-          </h1>
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 style={{ fontFamily: "'Pacifico', cursive" }} className={`text-xl sm:text-2xl ${darkMode ? 'text-sepia-200' : 'text-gray-700'}`}>
+              inventory
+            </h1>
+            <InventorySwitcher
+              inventories={inventoryList}
+              activeInventory={activeInventory}
+              darkMode={darkMode}
+              onSelect={(inventory) => setActiveInventoryId(inventory.id)}
+              onCreate={() => setShareModalMode('create')}
+              onManage={() => setShareModalMode('manage')}
+            />
+          </div>
 
           {/* Hidden file input for CSV import */}
           <input
@@ -1698,12 +1781,21 @@ export default function App({ user, onLogout }: AppProps) {
         <div className={`border rounded shadow-sm overflow-hidden divide-y flex-1 flex flex-col min-h-0 ${darkMode ? 'border-sepia-700 divide-sepia-700' : 'divide-gray-200'}`}>
           {/* Add New Item Section */}
           <div className="flex-shrink-0">
-            <div
-              className={`p-4 flex items-center cursor-pointer ${darkMode ? 'bg-sepia-900 hover:bg-sepia-800' : 'bg-white hover:bg-gray-50'}`}
-              onClick={() => setIsAddingItem(!isAddingItem)}
-            >
-              <span className={`font-medium ${darkMode ? 'text-sepia-400' : 'text-orange-500'}`}>+ Add New Item</span>
-            </div>
+            {canEdit ? (
+              <div
+                className={`p-4 flex items-center cursor-pointer ${darkMode ? 'bg-sepia-900 hover:bg-sepia-800' : 'bg-white hover:bg-gray-50'}`}
+                onClick={() => setIsAddingItem(!isAddingItem)}
+              >
+                <span className={`font-medium ${darkMode ? 'text-sepia-400' : 'text-orange-500'}`}>+ Add New Item</span>
+              </div>
+            ) : (
+              <div className={`p-4 text-sm ${darkMode ? 'bg-sepia-900 text-sepia-400' : 'bg-white text-gray-500'}`}>
+                You have view-only access to{' '}
+                <span className="font-medium">{activeInventory?.name}</span>. Ask{' '}
+                {activeInventory?.owner.name || activeInventory?.owner.email} for edit access to
+                make changes.
+              </div>
+            )}
 
             {isAddingItem && (
               <div className={`p-3 sm:p-4 ${darkMode ? 'bg-sepia-800' : 'bg-gray-50'}`}>
@@ -1919,6 +2011,7 @@ export default function App({ user, onLogout }: AppProps) {
               customFields={customFields}
               isAddingItem={isAddingItem}
               darkMode={darkMode}
+              canEdit={canEdit}
               locationSuggestions={[...new Set([...locations, ...intendedLocations])]}
               ownerSuggestions={owners}
               tagSuggestions={allTags}
@@ -1963,6 +2056,18 @@ export default function App({ user, onLogout }: AppProps) {
           selectedCount={selectedIds.size}
           onClose={() => setShowBulkEdit(false)}
           onApply={handleBulkEdit}
+        />
+      )}
+
+      {/* Sharing & members */}
+      {shareModalMode && (
+        <ShareInventoryModal
+          inventory={activeInventory}
+          currentUserId={user.id}
+          darkMode={darkMode}
+          initialMode={shareModalMode}
+          onClose={() => setShareModalMode(null)}
+          onChanged={(select) => loadInventories(select)}
         />
       )}
 

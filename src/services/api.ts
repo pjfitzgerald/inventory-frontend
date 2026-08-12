@@ -36,6 +36,27 @@ export function setUnauthorizedHandler(handler: () => void): void {
   unauthorizedHandler = handler;
 }
 
+// Which inventory item requests act on. Null means "the account's personal
+// one", which is what the API assumes when no inventory is named — so a client
+// that never sets this behaves exactly as it did before inventories existed.
+let activeInventoryId: number | null = null;
+
+export function setActiveInventoryId(id: number | null): void {
+  activeInventoryId = id;
+}
+
+export function getActiveInventoryId(): number | null {
+  return activeInventoryId;
+}
+
+// Appends the active inventory to a path, preserving any query string already
+// on it.
+function scoped(path: string): string {
+  if (activeInventoryId === null) return path;
+  const separator = path.includes('?') ? '&' : '?';
+  return `${path}${separator}inventory_id=${activeInventoryId}`;
+}
+
 // Shared fetch wrapper: attaches the Bearer token and treats a 401 as a lost
 // session, clearing the token and notifying the app.
 async function request(path: string, options: RequestInit = {}): Promise<Response> {
@@ -54,11 +75,15 @@ async function request(path: string, options: RequestInit = {}): Promise<Respons
   return response;
 }
 
+// The same wrapper, for other service modules (inventories.ts) that need an
+// authenticated call with the shared 401 handling.
+export { request as authedRequest };
+
 export const api = {
   // Items
   async getAllItems(): Promise<Item[]> {
     try {
-      const response = await request('/items');
+      const response = await request(scoped('/items'));
       if (!response.ok) throw new Error('Network response was not ok');
       return await response.json();
     } catch (error) {
@@ -80,7 +105,7 @@ export const api = {
 
   async createItem(itemData: Partial<Omit<Item, 'id'>>): Promise<Item> {
     try {
-      const response = await request('/items', {
+      const response = await request(scoped('/items'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
