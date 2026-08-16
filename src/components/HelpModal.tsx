@@ -17,10 +17,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
     { key: 'Shift + j/k', description: 'Multi-select items while navigating' },
     { key: 'Click', description: 'Select item' },
     { key: `${modKey} + Click`, description: 'Toggle item in multi-selection' },
+    { key: `${modKey} + A`, description: 'Select every item currently shown (again to clear)' },
     { key: 'Space', description: 'Expand/collapse selected item details' },
     { key: 'e', description: 'Edit selected item (or bulk edit if multiple selected)' },
     { key: 't', description: 'Add tags to selected item' },
-    { key: 'd / Delete', description: 'Delete selected item (Enter confirms, Esc cancels)' },
+    { key: 'd / Delete', description: 'Delete the selected item — or the whole selection, if several are selected (Enter confirms, Esc cancels)' },
     { key: 'Enter', description: 'In add/edit form: save the item. In the tags field: add the tag, then Enter again to save' },
     { key: 'a', description: 'Toggle add new item form' },
     { key: 'c', description: 'Clear add item form (with confirmation)' },
@@ -38,7 +39,19 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
     },
     {
       title: 'Bulk Editing',
-      description: 'Select multiple items using Shift+navigation or Ctrl/Cmd+click, then press "e" to open the bulk edit modal. You can set, add, remove, or clear values for multiple items at once.'
+      description: `Select multiple items using Shift+navigation, ${modKey}+click, or ${modKey}+A to take everything currently shown. Press "e" to open the bulk edit modal (set, add, remove, or clear values across all of them), or "d" / Delete Selected to bin the lot in one go.`
+    },
+    {
+      title: 'Undo and the recycle bin',
+      description: 'Deleting an item moves it to a per-inventory recycle bin rather than destroying it. An undo popup appears straight after, and the bin itself (in the ☰ menu) lists everything deleted in the last 30 days with a Restore button and a countdown. Emptying the bin is the only delete that is genuinely permanent.'
+    },
+    {
+      title: 'Take out for use',
+      description: 'The ⇆ button on an expanded item swaps its current and intended location. Use it when you take something out: the list stops claiming it is still in its cupboard, but where it belongs is still recorded so it can go back.'
+    },
+    {
+      title: 'Sublocation',
+      description: 'Items can carry an optional sublocation under their location — "top shelf" within "garage". Once a location is filled in, an "+ Add sublocation" link appears beneath it in the add and edit forms. It is searchable, exportable, and available as a column.'
     },
     {
       title: 'Column Customization',

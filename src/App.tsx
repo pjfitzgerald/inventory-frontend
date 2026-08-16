@@ -8,6 +8,8 @@ import { CustomFieldsModal } from './components/CustomFieldsModal';
 import { TypeaheadInput } from './components/TypeaheadInput';
 import { InventorySwitcher } from './components/InventorySwitcher';
 import { ShareInventoryModal } from './components/ShareInventoryModal';
+import { Toast, ToastState } from './components/Toast';
+import { RecycleBinModal } from './components/RecycleBinModal';
 import { api, Item, CustomFieldDefinition, setActiveInventoryId as setApiInventoryId } from './services/api';
 import { Inventory, inventories as inventoriesApi } from './services/inventories';
 import { User } from './services/auth';
@@ -68,6 +70,10 @@ export default function App({ user, onLogout }: AppProps) {
   const [showHelp, setShowHelp] = useState(false);
   const [showCustomFields, setShowCustomFields] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showRecycleBin, setShowRecycleBin] = useState(false);
+  // The undo popup. One at a time: a second delete replaces the first toast,
+  // which is the right call — its items are still in the bin either way.
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [showImportExportMenu, setShowImportExportMenu] = useState(false);
   const [customFields, setCustomFields] = useState<CustomFieldDefinition[]>(() => {
     const saved = localStorage.getItem('inventory-custom-fields');
@@ -417,6 +423,33 @@ export default function App({ user, onLogout }: AppProps) {
       return;
     }
 
+    // Full-screen modals own the keyboard while they're open. Without this,
+    // 'd' typed over the recycle bin would delete whatever row happened to be
+    // selected in the list behind it.
+    if (showRecycleBin || showHelp || showCustomFields) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowRecycleBin(false);
+        setShowHelp(false);
+        setShowCustomFields(false);
+      }
+      return;
+    }
+
+    // Ctrl/Cmd + A: Select every item the current filters and search leave
+    // on screen. Skipped while typing, where it still means "select the text".
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      if (isInInput || isInEditMode) return;
+      e.preventDefault();
+      if (filteredItems.length === 0) return;
+      // A second press with everything already selected clears it, so the
+      // same keystroke gets you back out.
+      const allSelected = filteredItems.every(item => selectedIds.has(item.id));
+      setSelectedIds(allSelected ? new Set() : new Set(filteredItems.map(item => item.id)));
+      setSelectionAnchor(allSelected ? null : 0);
+      return;
+    }
+
     // Ctrl/Cmd + Up/Down: Jump to top/bottom of list
     if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowUp') {
       e.preventDefault();
@@ -622,7 +655,13 @@ export default function App({ user, onLogout }: AppProps) {
     // which raises the confirmation — same path as the row Delete buttons)
     if (e.key === 'd' || e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      itemListRef.current?.deleteSelected();
+      // With a multi-selection active, delete the selection rather than the
+      // single item under the cursor — the same rule 'e' already follows.
+      if (selectedIds.size > 0) {
+        requestDeleteSelected();
+      } else {
+        itemListRef.current?.deleteSelected();
+      }
       return;
     }
 
@@ -686,7 +725,7 @@ export default function App({ user, onLogout }: AppProps) {
       setShowHelp(true);
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, expandedFromSearch, showBulkEdit, confirmModal]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, expandedFromSearch, showBulkEdit, confirmModal, canEdit, items, showRecycleBin, showHelp, showCustomFields]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -718,14 +757,81 @@ export default function App({ user, onLogout }: AppProps) {
     }
   };
 
+  // Deleting now moves the item to the recycle bin, so undo is a restore
+  // rather than a re-create: the item comes back with the same id, history and
+  // place in any shared inventory.
   const handleDeleteItem = async (id: number) => {
     if (!canEdit) return;
+    const doomed = items.find(item => item.id === id);
     try {
       await api.deleteItem(id);
-      setItems(items.filter(item => item.id !== id));
+      setItems(prev => prev.filter(item => item.id !== id));
+      setToast({
+        message: doomed ? `Deleted "${doomed.name}"` : 'Item deleted',
+        onUndo: async () => {
+          const restored = await api.restoreItem(id);
+          setItems(prev => (prev.some(i => i.id === restored.id) ? prev : [restored, ...prev]));
+        }
+      });
     } catch (error) {
       console.error('Error deleting item:', error);
     }
+  };
+
+  // Bulk delete, from the selection bar or Delete with a selection active.
+  // One toast covers the whole batch and its undo restores all of them.
+  const handleDeleteSelected = async () => {
+    if (!canEdit) return;
+    const doomed = items.filter(item => selectedIds.has(item.id));
+    if (doomed.length === 0) return;
+
+    const ids = doomed.map(item => item.id);
+    setImportProgress({ label: 'Deleting items', total: ids.length, completed: 0 });
+    let done = 0;
+    const deleted: number[] = [];
+    for (const id of ids) {
+      try {
+        await api.deleteItem(id);
+        deleted.push(id);
+      } catch (error) {
+        console.error('Error deleting item:', error);
+      } finally {
+        done++;
+        setImportProgress({ label: 'Deleting items', total: ids.length, completed: done });
+      }
+    }
+    setImportProgress(null);
+
+    setItems(prev => prev.filter(item => !deleted.includes(item.id)));
+    setSelectedIds(new Set());
+    setSelectionAnchor(null);
+    setToast({
+      message: `Deleted ${deleted.length} item${deleted.length === 1 ? '' : 's'}`,
+      onUndo: async () => {
+        const restored = await Promise.all(deleted.map(id => api.restoreItem(id)));
+        setItems(prev => {
+          const known = new Set(prev.map(i => i.id));
+          return [...restored.filter(i => !known.has(i.id)), ...prev];
+        });
+      }
+    });
+  };
+
+  // Confirmation for a bulk delete. Separate from requestDeleteItem because
+  // the message has to name the count rather than the item.
+  const requestDeleteSelected = () => {
+    if (!canEdit || selectedIds.size === 0) return;
+    const count = selectedIds.size;
+    setConfirmModal({
+      title: 'Delete Items',
+      message: `Delete ${count} selected item${count === 1 ? '' : 's'}? They go to the recycle bin and can be restored.`,
+      confirmText: `Delete ${count}`,
+      confirmStyle: 'danger',
+      onConfirm: () => {
+        handleDeleteSelected();
+        setConfirmModal(null);
+      }
+    });
   };
 
   // Single confirmation path for deleting one item — used by the row Delete
@@ -738,8 +844,8 @@ export default function App({ user, onLogout }: AppProps) {
     setConfirmModal({
       title: 'Delete Item',
       message: item
-        ? `Delete "${item.name}"? This action cannot be undone.`
-        : 'Are you sure you want to delete this item? This action cannot be undone.',
+        ? `Delete "${item.name}"? It goes to the recycle bin and can be restored.`
+        : 'Delete this item? It goes to the recycle bin and can be restored.',
       confirmText: 'Delete',
       confirmStyle: 'danger',
       onConfirm: () => {
@@ -1205,7 +1311,9 @@ export default function App({ user, onLogout }: AppProps) {
       try {
         for (const item of items) {
           try {
-            await api.deleteItem(item.id);
+            // Permanent: a replace import clears the whole inventory, and
+            // burying the recycle bin under several hundred rows helps nobody.
+            await api.deleteItem(item.id, true);
           } catch (error) {
             console.error('Error deleting item:', error);
           } finally {
@@ -1545,6 +1653,18 @@ export default function App({ user, onLogout }: AppProps) {
                   >
                     Export Backup
                   </button>
+                  {canEdit && (
+                    <button
+                      onClick={() => {
+                        setShowRecycleBin(true);
+                        setShowImportExportMenu(false);
+                      }}
+                      className="text-left px-2 py-1.5 border-t mt-1 pt-2 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800 dark:border-sepia-700"
+                      title="Restore recently deleted items"
+                    >
+                      Recycle Bin
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1649,6 +1769,17 @@ export default function App({ user, onLogout }: AppProps) {
               >
                 Custom Fields
               </button>
+              {canEdit && (
+                <button
+                  onClick={() => {
+                    setShowRecycleBin(true);
+                    setShowMobileMenu(false);
+                  }}
+                  className="text-left p-2 text-gray-600 hover:bg-gray-50 rounded dark:text-sepia-300 dark:hover:bg-sepia-800"
+                >
+                  Recycle Bin
+                </button>
+              )}
               <button
                 onClick={() => {
                   const newValue = !darkMode;
@@ -2150,6 +2281,23 @@ export default function App({ user, onLogout }: AppProps) {
                 Edit Selected
               </button>
               <button
+                onClick={requestDeleteSelected}
+                className="px-3 py-1 rounded text-sm bg-red-600 text-white hover:bg-red-700"
+              >
+                Delete Selected
+              </button>
+              {!filteredItems.every(item => selectedIds.has(item.id)) && (
+                <button
+                  onClick={() => {
+                    setSelectedIds(new Set(filteredItems.map(item => item.id)));
+                    setSelectionAnchor(0);
+                  }}
+                  className={`px-3 py-1 text-sm ${darkMode ? 'text-sepia-300 hover:text-sepia-100' : 'text-gray-600 hover:text-gray-800'}`}
+                >
+                  Select All ({filteredItems.length})
+                </button>
+              )}
+              <button
                 onClick={() => {
                   setSelectedIds(new Set());
                   setSelectionAnchor(null);
@@ -2181,6 +2329,37 @@ export default function App({ user, onLogout }: AppProps) {
           initialMode={shareModalMode}
           onClose={() => setShareModalMode(null)}
           onChanged={(select) => loadInventories(select)}
+        />
+      )}
+
+      {/* Recycle Bin */}
+      {showRecycleBin && (
+        <RecycleBinModal
+          darkMode={darkMode}
+          onClose={() => setShowRecycleBin(false)}
+          onRestored={fetchItems}
+          onConfirmPurge={(count, purge) =>
+            setConfirmModal({
+              title: 'Empty Recycle Bin',
+              message: `Permanently delete ${count} item${count === 1 ? '' : 's'}? This one really cannot be undone.`,
+              confirmText: 'Delete permanently',
+              confirmStyle: 'danger',
+              onConfirm: () => {
+                purge();
+                setConfirmModal(null);
+              }
+            })
+          }
+        />
+      )}
+
+      {/* Undo popup for deletes */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          onUndo={toast.onUndo}
+          darkMode={darkMode}
+          onDismiss={() => setToast(null)}
         />
       )}
 
