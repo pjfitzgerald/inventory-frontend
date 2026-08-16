@@ -15,6 +15,7 @@ interface ItemListProps {
   canEdit?: boolean;
   // Typeahead suggestions
   locationSuggestions?: string[];
+  sublocationSuggestions?: string[];
   ownerSuggestions?: string[];
   tagSuggestions?: string[];
   onDelete: (id: number) => void;
@@ -70,13 +71,18 @@ const formatCellValue = (item: Item, field: keyof Item | string, customFields: C
 };
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, canEdit = true, locationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, canEdit = true, locationSuggestions = [], sublocationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
   const [tagInput, setTagInput] = useState('');
+  // Whether the sublocation field is on screen. Shown automatically when the
+  // item already has one, and opened by the "+ Add sublocation" link
+  // otherwise, so the form doesn't grow a mostly-empty field for everyone.
+  const [showSublocation, setShowSublocation] = useState(false);
   const editNameRef = useRef<HTMLInputElement>(null);
   const tagInputRef = useRef<HTMLInputElement>(null);
+  const sublocationRef = useRef<HTMLInputElement>(null);
   const editFormRef = useRef<HTMLFormElement>(null);
 
   // Typeahead fields swallow Enter before it reaches the form, so they submit
@@ -164,6 +170,15 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
       }
     }
   }, [selectedIndex, items]);
+
+  // A fresh edit shows the sublocation field only if the item already has one;
+  // otherwise it stays behind the "+ Add sublocation" link. Keying off
+  // editingId covers every way editing can start (the row button, `e`, `t`,
+  // moving the expansion to another row) in one place.
+  useEffect(() => {
+    const item = items.find(i => i.id === editingId);
+    setShowSublocation(Boolean(item?.sublocation?.trim()));
+  }, [editingId]);
 
   const handleEdit = (item: Item, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -424,31 +439,87 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                       />
                     </div>
-                    <div>
-                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Current Location</label>
-                      <TypeaheadInput
-                        name="current_location"
-                        value={editedItem.current_location || ''}
-                        onChange={(value) => setEditedItem({ ...editedItem, current_location: value })}
-                        suggestions={locationSuggestions}
-                        darkMode={darkMode}
-                        submitOnSuggestionSelect={false}
-                        onSubmit={submitEditForm}
-                        onEmptyEnter={submitEditForm}
-                      />
-                    </div>
-                    <div>
-                      <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Intended Location</label>
-                      <TypeaheadInput
-                        name="intended_location"
-                        value={editedItem.intended_location || ''}
-                        onChange={(value) => setEditedItem({ ...editedItem, intended_location: value })}
-                        suggestions={locationSuggestions}
-                        darkMode={darkMode}
-                        submitOnSuggestionSelect={false}
-                        onSubmit={submitEditForm}
-                        onEmptyEnter={submitEditForm}
-                      />
+                    {/* The two locations share a row of their own so the swap
+                        control can sit between them, and so the sublocation
+                        field can appear directly under the one it belongs to. */}
+                    <div className="sm:col-span-2">
+                      <div className="flex items-end gap-2">
+                        <div className="flex-1 min-w-0">
+                          <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Current Location</label>
+                          <TypeaheadInput
+                            name="current_location"
+                            value={editedItem.current_location || ''}
+                            onChange={(value) => setEditedItem({ ...editedItem, current_location: value })}
+                            suggestions={locationSuggestions}
+                            darkMode={darkMode}
+                            submitOnSuggestionSelect={false}
+                            onSubmit={submitEditForm}
+                            onEmptyEnter={submitEditForm}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditedItem({
+                              ...editedItem,
+                              current_location: editedItem.intended_location || '',
+                              intended_location: editedItem.current_location || ''
+                            })
+                          }
+                          title="Swap current and intended location"
+                          aria-label="Swap current and intended location"
+                          className={`shrink-0 px-2 py-2 rounded text-accent hover:bg-accent-bg ${
+                            darkMode ? 'border border-sepia-600' : 'border border-gray-300'
+                          }`}
+                        >
+                          &#8646;
+                        </button>
+                        <div className="flex-1 min-w-0">
+                          <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Intended Location</label>
+                          <TypeaheadInput
+                            name="intended_location"
+                            value={editedItem.intended_location || ''}
+                            onChange={(value) => setEditedItem({ ...editedItem, intended_location: value })}
+                            suggestions={locationSuggestions}
+                            darkMode={darkMode}
+                            submitOnSuggestionSelect={false}
+                            onSubmit={submitEditForm}
+                            onEmptyEnter={submitEditForm}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Sublocation is opt-in: a quiet link until there is a
+                          location for it to sit under, then a real field. */}
+                      {editedItem.current_location?.trim() && !showSublocation && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSublocation(true);
+                            setTimeout(() => sublocationRef.current?.focus(), 0);
+                          }}
+                          className="mt-1 text-sm text-accent hover:text-accent-hover"
+                        >
+                          + Add sublocation
+                        </button>
+                      )}
+                      {showSublocation && (
+                        <div className="mt-2">
+                          <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Sublocation</label>
+                          <TypeaheadInput
+                            name="sublocation"
+                            inputRef={sublocationRef}
+                            value={editedItem.sublocation || ''}
+                            onChange={(value) => setEditedItem({ ...editedItem, sublocation: value })}
+                            suggestions={sublocationSuggestions}
+                            placeholder="e.g. top shelf, side pocket"
+                            darkMode={darkMode}
+                            submitOnSuggestionSelect={false}
+                            onSubmit={submitEditForm}
+                            onEmptyEnter={submitEditForm}
+                          />
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Owner</label>
@@ -476,6 +547,19 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         <option value="Discard">Discard</option>
                       </select>
                     </div>
+                  </div>
+                  {/* Location notes has always been shown in the details pane
+                      and carried through CSV, but there was nowhere to change
+                      it — the only way to set one was an import. */}
+                  <div>
+                    <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Location Notes</label>
+                    <input
+                      name="location_notes"
+                      value={editedItem.location_notes || ''}
+                      onChange={handleChange}
+                      placeholder="How to find it once you're there"
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                    />
                   </div>
                   <div>
                     <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-600'}`}>Notes</label>
@@ -577,6 +661,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       Quantity: item.quantity,
                       Weight: item.weight,
                       Location: item.current_location,
+                      Sublocation: item.sublocation,
                       "Intended Location": item.intended_location,
                       "Location Notes": item.location_notes,
                       Owner: item.owner,
@@ -607,6 +692,31 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                         ))}
                       </div>
                     </div>
+                  )}
+
+                  {/* Take out for use: swaps current and intended location and
+                      saves straight away. The point is that the item's proper
+                      home stays recorded while the list stops claiming it's
+                      still sitting there. */}
+                  {canEdit && (item.current_location || item.intended_location) && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdate({
+                          ...item,
+                          current_location: item.intended_location || '',
+                          intended_location: item.current_location || ''
+                        });
+                      }}
+                      title={`Swap: current becomes "${item.intended_location || '—'}", intended becomes "${item.current_location || '—'}"`}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded text-sm text-accent hover:bg-accent-bg ${
+                        darkMode ? 'border border-sepia-600' : 'border border-gray-300'
+                      }`}
+                    >
+                      <span aria-hidden="true">&#8646;</span>
+                      Take out for use
+                    </button>
                   )}
 
                   {/* Custom fields section */}

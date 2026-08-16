@@ -14,6 +14,7 @@ export interface Item {
   category?: string;
   tags?: string[];
   current_location?: string;
+  sublocation?: string;
   intended_location?: string;
   owner?: string;
   weight?: number;
@@ -22,6 +23,9 @@ export interface Item {
   location_notes?: string;
   created_at?: string;
   updated_at?: string;
+  // Set when the item is in the recycle bin. Absent on everything the main
+  // list shows, since the API filters binned items out of every normal read.
+  deleted_at?: string | null;
   custom_fields?: Record<string, string | number>;
 }
 
@@ -137,9 +141,12 @@ export const api = {
     }
   },
 
-  async deleteItem(id: number): Promise<boolean> {
+  // Moves the item to the recycle bin, where it stays restorable. Pass
+  // `permanent` to skip the bin — the replace-mode import does, since burying
+  // the bin under several hundred rows helps nobody.
+  async deleteItem(id: number, permanent = false): Promise<boolean> {
     try {
-      const response = await request(`/items/${id}`, {
+      const response = await request(`/items/${id}${permanent ? '?permanent=true' : ''}`, {
         method: 'DELETE',
       });
       if (!response.ok) throw new Error('Network response was not ok');
@@ -148,5 +155,24 @@ export const api = {
       console.error(`Error deleting item ${id}:`, error);
       throw error;
     }
+  },
+
+  async restoreItem(id: number): Promise<Item> {
+    const response = await request(`/items/${id}/restore`, { method: 'POST' });
+    if (!response.ok) throw new Error('Network response was not ok');
+    return await response.json();
+  },
+
+  async getTrash(): Promise<{ items: Item[]; retention_days: number }> {
+    const response = await request(scoped('/items/trash'));
+    if (!response.ok) throw new Error('Network response was not ok');
+    return await response.json();
+  },
+
+  async purgeTrash(): Promise<number> {
+    const response = await request(scoped('/items/purge'), { method: 'DELETE' });
+    if (!response.ok) throw new Error('Network response was not ok');
+    const body = await response.json();
+    return body.purged as number;
   },
 };

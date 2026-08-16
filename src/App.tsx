@@ -46,13 +46,18 @@ export default function App({ user, onLogout }: AppProps) {
     quantity: '',
     weight: '',
     current_location: '',
+    sublocation: '',
     intended_location: '',
     owner: '',
     status: 'Keep',
     notes: '',
+    location_notes: '',
     tags: [] as string[]
   });
   const [newItemTagInput, setNewItemTagInput] = useState('');
+  // Sublocation is opt-in on the add form too — revealed by the
+  // "+ Add sublocation" link once there's a location for it to sit under.
+  const [showNewItemSublocation, setShowNewItemSublocation] = useState(false);
   const [isFiltersVisible, setIsFiltersVisible] = useState(false);
   const [isColumnsVisible, setIsColumnsVisible] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -117,7 +122,9 @@ export default function App({ user, onLogout }: AppProps) {
     { key: 'quantity', label: 'Quantity' },
     { key: 'weight', label: 'Weight' },
     { key: 'owner', label: 'Owner' },
+    { key: 'sublocation', label: 'Sublocation' },
     { key: 'intended_location', label: 'Intended Location' },
+    { key: 'location_notes', label: 'Location Notes' },
     { key: 'status', label: 'Status' },
     { key: 'tags', label: 'Tags' },
     { key: 'notes', label: 'Notes' },
@@ -154,12 +161,14 @@ export default function App({ user, onLogout }: AppProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const itemListRef = useRef<ItemListHandle>(null);
   const addItemNameRef = useRef<HTMLInputElement>(null);
+  const newItemSublocationRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
 
   // Get unique values for filter dropdowns and typeahead suggestions
   const locations = useMemo(() => [...new Set(items.map(item => item.current_location).filter(Boolean))] as string[], [items]);
   const owners = useMemo(() => [...new Set(items.map(item => item.owner).filter(Boolean))] as string[], [items]);
+  const sublocations = useMemo(() => [...new Set(items.map(item => item.sublocation).filter(Boolean))] as string[], [items]);
   const intendedLocations = useMemo(() => [...new Set(items.map(item => item.intended_location).filter(Boolean))] as string[], [items]);
   const allTags = useMemo(() => [...new Set(items.flatMap(item => item.tags || []))] as string[], [items]);
   const statuses = ['Keep', 'Sell', 'Discard'];
@@ -242,7 +251,11 @@ export default function App({ user, onLogout }: AppProps) {
               return item.name.toLowerCase().includes(query);
             case 'location':
             case 'loc':
-              return item.current_location?.toLowerCase().includes(query);
+              return item.current_location?.toLowerCase().includes(query) ||
+                item.sublocation?.toLowerCase().includes(query);
+            case 'sublocation':
+            case 'sub':
+              return item.sublocation?.toLowerCase().includes(query);
             case 'tag':
             case 'tags':
               return item.tags?.some(t => t.toLowerCase().includes(query));
@@ -260,6 +273,7 @@ export default function App({ user, onLogout }: AppProps) {
               // If field not recognized, search all fields
               return item.name.toLowerCase().includes(query) ||
                 item.current_location?.toLowerCase().includes(query) ||
+                item.sublocation?.toLowerCase().includes(query) ||
                 item.tags?.some(t => t.toLowerCase().includes(query)) ||
                 item.notes?.toLowerCase().includes(query);
           }
@@ -270,6 +284,7 @@ export default function App({ user, onLogout }: AppProps) {
         filtered = filtered.filter(item =>
           item.name.toLowerCase().includes(query) ||
           item.current_location?.toLowerCase().includes(query) ||
+          item.sublocation?.toLowerCase().includes(query) ||
           item.tags?.some(t => t.toLowerCase().includes(query)) ||
           item.notes?.toLowerCase().includes(query)
         );
@@ -627,8 +642,9 @@ export default function App({ user, onLogout }: AppProps) {
     // c: Clear add item form (with confirmation if has data)
     if (e.key === 'c') {
       e.preventDefault();
-      const hasData = newItem.name || newItem.current_location ||
-                      newItem.notes || newItem.owner || newItem.quantity || newItem.weight || newItem.tags.length > 0;
+      const hasData = newItem.name || newItem.current_location || newItem.sublocation ||
+                      newItem.notes || newItem.location_notes || newItem.owner ||
+                      newItem.quantity || newItem.weight || newItem.tags.length > 0;
       if (hasData) {
         setConfirmModal({
           title: 'Clear Form',
@@ -638,9 +654,11 @@ export default function App({ user, onLogout }: AppProps) {
           onConfirm: () => {
             setNewItem({
               name: '', quantity: '', weight: '',
-              current_location: '', intended_location: '', owner: '', status: 'Keep', notes: '', tags: []
+              current_location: '', sublocation: '', intended_location: '',
+              owner: '', status: 'Keep', notes: '', location_notes: '', tags: []
             });
             setNewItemTagInput('');
+    setShowNewItemSublocation(false);
             setConfirmModal(null);
           }
         });
@@ -756,13 +774,16 @@ export default function App({ user, onLogout }: AppProps) {
       quantity: '',
       weight: '',
       current_location: '',
+      sublocation: '',
       intended_location: '',
       owner: '',
       status: 'Keep',
       notes: '',
+      location_notes: '',
       tags: []
     });
     setNewItemTagInput('');
+    setShowNewItemSublocation(false);
   };
 
   const addNewItemTag = () => {
@@ -771,6 +792,7 @@ export default function App({ user, onLogout }: AppProps) {
       setNewItem({ ...newItem, tags: [...newItem.tags, newItemTagInput.trim()] });
     }
     setNewItemTagInput('');
+    setShowNewItemSublocation(false);
   };
 
   const removeNewItemTag = (tagToRemove: string) => {
@@ -923,6 +945,7 @@ export default function App({ user, onLogout }: AppProps) {
       'category',
       'tags',
       'current location',
+      'sublocation',
       'weight',
       'owner',
       'intended location',
@@ -949,6 +972,7 @@ export default function App({ user, onLogout }: AppProps) {
       escapeField(item.category),
       escapeField(item.tags?.join(', ')),
       escapeField(item.current_location),
+      escapeField(item.sublocation),
       escapeField(item.weight),
       escapeField(item.owner),
       escapeField(item.intended_location),
@@ -988,6 +1012,7 @@ export default function App({ user, onLogout }: AppProps) {
         category: item.category,
         tags: item.tags,
         current_location: item.current_location,
+        sublocation: item.sublocation,
         intended_location: item.intended_location,
         owner: item.owner,
         weight: item.weight,
@@ -1213,6 +1238,9 @@ export default function App({ user, onLogout }: AppProps) {
       'current location': 'current_location',
       'current_location': 'current_location',
       'location': 'current_location',
+      'sublocation': 'sublocation',
+      'sub location': 'sublocation',
+      'sub_location': 'sublocation',
       'weight': 'weight',
       'owner': 'owner',
       'intended location': 'intended_location',
@@ -1845,28 +1873,84 @@ export default function App({ user, onLogout }: AppProps) {
                       placeholder="Weight"
                       className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     />
-                    <TypeaheadInput
-                      name="current_location"
-                      value={newItem.current_location}
-                      onChange={(value) => setNewItem({ ...newItem, current_location: value })}
-                      suggestions={locations}
-                      placeholder="Current Location"
-                      darkMode={darkMode}
-                      submitOnSuggestionSelect={false}
-                      onSubmit={submitAddItemForm}
-                      onEmptyEnter={submitAddItemForm}
-                    />
-                    <TypeaheadInput
-                      name="intended_location"
-                      value={newItem.intended_location}
-                      onChange={(value) => setNewItem({ ...newItem, intended_location: value })}
-                      suggestions={[...new Set([...locations, ...intendedLocations])]}
-                      placeholder="Intended Location"
-                      darkMode={darkMode}
-                      submitOnSuggestionSelect={false}
-                      onSubmit={submitAddItemForm}
-                      onEmptyEnter={submitAddItemForm}
-                    />
+                    {/* Location pair, sharing a row so the swap control sits
+                        between them and the sublocation field can appear
+                        directly beneath the location it belongs to. */}
+                    <div className="sm:col-span-2 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <TypeaheadInput
+                            name="current_location"
+                            value={newItem.current_location}
+                            onChange={(value) => setNewItem({ ...newItem, current_location: value })}
+                            suggestions={locations}
+                            placeholder="Current Location"
+                            darkMode={darkMode}
+                            submitOnSuggestionSelect={false}
+                            onSubmit={submitAddItemForm}
+                            onEmptyEnter={submitAddItemForm}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewItem({
+                              ...newItem,
+                              current_location: newItem.intended_location,
+                              intended_location: newItem.current_location
+                            })
+                          }
+                          title="Swap current and intended location"
+                          aria-label="Swap current and intended location"
+                          className={`shrink-0 px-2 py-2 rounded text-accent hover:bg-accent-bg ${
+                            darkMode ? 'border border-sepia-600' : 'border border-gray-300'
+                          }`}
+                        >
+                          &#8646;
+                        </button>
+                        <div className="flex-1 min-w-0">
+                          <TypeaheadInput
+                            name="intended_location"
+                            value={newItem.intended_location}
+                            onChange={(value) => setNewItem({ ...newItem, intended_location: value })}
+                            suggestions={[...new Set([...locations, ...intendedLocations])]}
+                            placeholder="Intended Location"
+                            darkMode={darkMode}
+                            submitOnSuggestionSelect={false}
+                            onSubmit={submitAddItemForm}
+                            onEmptyEnter={submitAddItemForm}
+                          />
+                        </div>
+                      </div>
+                      {/* Opt-in, so the form doesn't grow a field most items
+                          will never use. */}
+                      {newItem.current_location.trim() && !showNewItemSublocation ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowNewItemSublocation(true);
+                            setTimeout(() => newItemSublocationRef.current?.focus(), 0);
+                          }}
+                          className="text-sm text-accent hover:text-accent-hover"
+                        >
+                          + Add sublocation
+                        </button>
+                      ) : null}
+                      {showNewItemSublocation && (
+                        <TypeaheadInput
+                          name="sublocation"
+                          inputRef={newItemSublocationRef}
+                          value={newItem.sublocation}
+                          onChange={(value) => setNewItem({ ...newItem, sublocation: value })}
+                          suggestions={sublocations}
+                          placeholder="Sublocation (e.g. top shelf)"
+                          darkMode={darkMode}
+                          submitOnSuggestionSelect={false}
+                          onSubmit={submitAddItemForm}
+                          onEmptyEnter={submitAddItemForm}
+                        />
+                      )}
+                    </div>
                     <TypeaheadInput
                       name="owner"
                       value={newItem.owner}
@@ -1889,6 +1973,13 @@ export default function App({ user, onLogout }: AppProps) {
                     <option value="Sell">Sell</option>
                     <option value="Discard">Discard</option>
                   </select>
+                  <input
+                    name="location_notes"
+                    value={newItem.location_notes}
+                    onChange={handleAddChange}
+                    placeholder="Location notes (how to find it once you're there)"
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                  />
                   <input
                     name="notes"
                     value={newItem.notes}
@@ -2034,6 +2125,7 @@ export default function App({ user, onLogout }: AppProps) {
               darkMode={darkMode}
               canEdit={canEdit}
               locationSuggestions={[...new Set([...locations, ...intendedLocations])]}
+              sublocationSuggestions={sublocations}
               ownerSuggestions={owners}
               tagSuggestions={allTags}
               onDelete={requestDeleteItem}
