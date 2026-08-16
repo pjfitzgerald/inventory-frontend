@@ -4,7 +4,8 @@ React/Vite frontend for the inventory app. Rails API backend lives in `../invent
 
 ## Dev
 
-- `npm run dev` — start dev server
+- `npm start` — start the Vite dev server on :5173 (there is no `dev` script)
+- `npm run build:web` — production build of the web bundle
 - API base URL configured via `VITE_API_URL` env variable (see `.env.example`)
 
 ## Deployment
