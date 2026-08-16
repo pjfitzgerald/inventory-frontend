@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SearchBar } from './components/SearchBar';
-import { ItemList, ItemListHandle } from './components/ItemList';
+import { ItemList, ItemListHandle, ROW_ACTIONS_WIDTH } from './components/ItemList';
 import { BulkEditModal } from './components/BulkEditModal';
 import { HelpModal } from './components/HelpModal';
 import { ConfirmModal } from './components/ConfirmModal';
@@ -2014,10 +2014,9 @@ export default function App({ user, onLogout }: AppProps) {
                 );
               })}
             </div>
-            {/* Invisible spacer matching delete button width */}
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 text-sm invisible">Delete</span>
-            </div>
+            {/* Spacer matching the row action column, so headers line up with
+                the cells beneath them whether or not a row is expanded. */}
+            <div className="flex-shrink-0" style={{ width: canEdit ? ROW_ACTIONS_WIDTH : 0 }} />
           </div>
 
           {/* Scrollable Item List */}

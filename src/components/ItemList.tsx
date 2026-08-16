@@ -22,6 +22,15 @@ interface ItemListProps {
   onToggleSelect: (id: number, index: number, ctrlKey: boolean) => void;
 }
 
+// Width reserved on the right of every desktop row for the action buttons.
+// It is fixed rather than content-sized because the Edit button only appears
+// on the expanded row: letting the actions block size itself meant the grid
+// beside it (flex-1) shrank by the button's width whenever a row was expanded,
+// nudging every column in that row left and breaking alignment with its
+// neighbours. The column-header strip reserves the same width, so the headers
+// line up with the rows too — previously it only allowed for Delete.
+export const ROW_ACTIONS_WIDTH = '9.5rem';
+
 export interface ItemListHandle {
   toggleExpand: () => void;
   toggleEdit: () => void;
@@ -339,11 +348,22 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                   );
                 })}
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                {canEdit && expandedId === item.id && (
+              <div
+                className="flex items-center justify-end gap-2 flex-shrink-0"
+                style={{ width: canEdit ? ROW_ACTIONS_WIDTH : 0 }}
+              >
+                {canEdit && (
+                  // Always in the layout, only sometimes visible — hidden with
+                  // `invisible` rather than unmounted so the row's width never
+                  // changes. The fixed w-16 also stops the Edit → Cancel label
+                  // change from shifting Delete along.
                   <button
                     onClick={(e) => handleEdit(item, e)}
-                    className={`px-3 py-1 text-sm text-accent hover:text-accent-hover`}
+                    tabIndex={expandedId === item.id ? undefined : -1}
+                    aria-hidden={expandedId === item.id ? undefined : true}
+                    className={`w-16 px-3 py-1 text-sm text-accent hover:text-accent-hover ${
+                      expandedId === item.id ? '' : 'invisible pointer-events-none'
+                    }`}
                   >
                     {editingId === item.id ? 'Cancel' : 'Edit'}
                   </button>
