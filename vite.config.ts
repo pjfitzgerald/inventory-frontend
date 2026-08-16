@@ -12,8 +12,25 @@ const apiTarget = process.env.API_PROXY_TARGET || 'http://localhost:3001';
 // forwarded `*.ts.net` Host, and rack-cors only allows the localhost origin.
 const proxyToApi = { target: apiTarget, changeOrigin: true };
 
+// Print the proxy target alongside Vite's own URLs. Port 3001 is regularly
+// taken by other projects on this machine, so Rails often ends up somewhere
+// else — and a proxy quietly forwarding to a stale port (or to whatever else
+// has claimed it) is far more confusing than one you can see is wrong.
+const logApiProxyTarget = {
+  name: 'log-api-proxy-target',
+  configureServer(server: import('vite').ViteDevServer) {
+    const printUrls = server.printUrls.bind(server);
+    server.printUrls = () => {
+      printUrls();
+      server.config.logger.info(
+        `  \x1b[32m➜\x1b[0m  \x1b[1mAPI proxy\x1b[22m: ${apiTarget} \x1b[2m(API_PROXY_TARGET)\x1b[22m`
+      );
+    };
+  }
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), logApiProxyTarget],
   base: './',
   server: {
     port: 5173, // Changed from 3000 to avoid conflict with Rails
