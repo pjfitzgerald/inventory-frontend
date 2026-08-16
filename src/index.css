@@ -1,0 +1,149 @@
+/* Design tokens, mirroring simple-gym's palette so the two apps read as one
+   family: warm sepia neutrals with a bright orange accent that does NOT change
+   between light and dark. The app previously wrote every accent inline as
+   `darkMode ? 'text-sepia-400' : 'text-orange-500'`, which meant dark mode
+   quietly dropped the orange and left a flat brown UI. Anything genuinely
+   accent-coloured now uses the `accent` Tailwind colour (wired to --accent in
+   index.html's tailwind.config), so it stays orange in both palettes; sepia
+   keeps its original job as the neutral surface/text ramp.
+
+   The `dark` class is toggled on both <html> and the app's root div by App, so
+   these variables resolve for the page chrome (scrollbars, overscroll) as well
+   as for everything inside the app. */
+:root {
+  --accent: #f97316;
+  --accent-hover: #ea580c;
+  --accent-bg: rgba(249, 115, 22, 0.1);
+  --accent-strong: #c2410c;
+
+  --page-bg: #ffffff;
+  --border: #e5e7eb;
+
+  --scrollbar-thumb: #d4d4d8;
+  --scrollbar-thumb-hover: #a1a1aa;
+  --scrollbar-track: transparent;
+}
+
+.dark {
+  /* Accent deliberately unchanged. Only the hover shade brightens, because on
+     a dark surface the darker orange-600 reads as a dimming rather than a
+     highlight. */
+  --accent-hover: #fb923c;
+  --accent-bg: rgba(249, 115, 22, 0.16);
+  --accent-strong: #fdba74;
+
+  --page-bg: #1a1612; /* sepia-950 */
+  --border: #5c4a3d; /* sepia-700 */
+
+  --scrollbar-thumb: #5c4a3d; /* sepia-700 */
+  --scrollbar-thumb-hover: #7d6352; /* sepia-600 */
+}
+
+html {
+  background: var(--page-bg);
+  /* Reserve the gutter so a list that grows past the viewport doesn't nudge
+     the centred column sideways when its scrollbar appears. */
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+}
+
+/* Custom scrollbars. The native ones followed the OS theme rather than the
+   app's, so in dark mode a light grey scrollbar sat against the sepia surface.
+   Firefox gets the two-value `scrollbar-color`; WebKit/Blink get the pseudo
+   elements. Both inherit the tokens above, so they follow the theme toggle
+   with no JS. Overlay scrollbars (phones, default macOS) ignore all of this,
+   which is the desired no-op. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 5px;
+  /* Inset the thumb from the track so it reads as a slim pill rather than a
+     full-width bar — the border is transparent and the background is clipped
+     to the padding box. */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+/* Replace the native select chrome with the app's own chevron, so the filter
+   and status dropdowns stop looking like OS widgets dropped into the page.
+   The colour is baked into the SVG data URI (a background-image can't read a
+   custom property) — fine while both palettes share the same orange. Opt out
+   with `.native-select` if a plain control is ever wanted. */
+select:not(.native-select) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23f97316' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 12px 8px;
+}
+
+/* The search field's native clear button is a blue gradient circle-x in
+   WebKit/Blink. Mask it instead of using a background-image so the colour can
+   read a custom property and follow the theme. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  background-color: var(--scrollbar-thumb-hover);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 100 16A8 8 0 008 0zM4.1 5.2L6.9 8l-2.8 2.8 1.1 1.1L8 9.1l2.8 2.8 1.1-1.1L9.1 8l2.8-2.8-1.1-1.1L8 6.9 5.2 4.1z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 100 16A8 8 0 008 0zM4.1 5.2L6.9 8l-2.8 2.8 1.1 1.1L8 9.1l2.8 2.8 1.1-1.1L9.1 8l2.8-2.8-1.1-1.1L8 6.9 5.2 4.1z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Native date/time pickers render a dark-on-dark calendar glyph in dark mode.
+   Invert it so it stays legible on the sepia surfaces. */
+.dark input[type='date']::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+}
+
+/* Toast slide-in for the undo popup. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast-in {
+    animation: none;
+  }
+}

@@ -121,9 +121,7 @@ export const InventorySwitcher: React.FC<InventorySwitcherProps> = ({
                 }}
                 className={`text-left px-2 py-1.5 rounded ${
                   active
-                    ? darkMode
-                      ? 'bg-sepia-800'
-                      : 'bg-orange-50'
+                    ? 'bg-accent-bg'
                     : darkMode
                     ? 'hover:bg-sepia-800'
                     : 'hover:bg-gray-50'
@@ -132,7 +130,7 @@ export const InventorySwitcher: React.FC<InventorySwitcherProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`truncate ${
-                      active ? 'text-orange-500' : darkMode ? 'text-sepia-200' : 'text-gray-700'
+                      active ? 'text-accent' : darkMode ? 'text-sepia-200' : 'text-gray-700'
                     }`}
                   >
                     {inventory.name}

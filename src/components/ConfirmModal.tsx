@@ -101,7 +101,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             className={`px-4 py-2 rounded text-white focus:outline-none focus:ring-2 focus:ring-offset-2 ${
               confirmStyle === 'danger'
                 ? 'bg-red-500 hover:bg-red-600 focus:ring-red-500'
-                : 'bg-orange-500 hover:bg-orange-600 focus:ring-orange-500'
+                : 'bg-accent hover:bg-accent-hover focus:ring-accent'
             }`}
           >
             {confirmText}

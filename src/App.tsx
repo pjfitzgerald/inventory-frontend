@@ -344,6 +344,17 @@ export default function App({ user, onLogout }: AppProps) {
     localStorage.setItem('inventory-custom-fields', JSON.stringify(customFields));
   }, [customFields]);
 
+  // Mirror the theme onto <html> as well as the app's root div. The root div
+  // covers the viewport, but the page chrome outside it — scrollbars, the
+  // overscroll area, the PWA status bar — reads from the document element, and
+  // index.css hangs its palette tokens off `.dark`.
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', darkMode ? '#1a1612' : '#f97316');
+  }, [darkMode]);
+
   // Custom field handlers
   const addCustomField = (field: CustomFieldDefinition) => {
     setCustomFields(prev => [...prev, field]);
@@ -1387,7 +1398,10 @@ export default function App({ user, onLogout }: AppProps) {
         {/* Header Section */}
         <div className="mb-4 flex justify-between items-center flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h1 style={{ fontFamily: "'Pacifico', cursive" }} className={`text-xl sm:text-2xl ${darkMode ? 'text-sepia-200' : 'text-gray-700'}`}>
+            {/* The wordmark carries the accent in both palettes, the way
+                simple-gym's does — it was previously grey in light mode and
+                beige in dark, so the app never showed its own colour. */}
+            <h1 style={{ fontFamily: "'Pacifico', cursive" }} className="text-xl sm:text-2xl text-accent">
               inventory
             </h1>
             <InventorySwitcher
@@ -1439,7 +1453,7 @@ export default function App({ user, onLogout }: AppProps) {
             >
               <span>Filters</span>
               {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                <span className="bg-orange-500 text-white px-2 py-0.5 rounded-full text-sm">
+                <span className="bg-accent text-white px-2 py-0.5 rounded-full text-sm">
                   {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                     .filter(Boolean).length}
                 </span>
@@ -1592,7 +1606,7 @@ export default function App({ user, onLogout }: AppProps) {
               >
                 <span>Filters</span>
                 {(selectedTag || selectedLocation || selectedOwner || selectedIntendedLocation || selectedStatus) && (
-                  <span className="bg-orange-500 text-white px-2 py-0.5 rounded-full text-xs">
+                  <span className="bg-accent text-white px-2 py-0.5 rounded-full text-xs">
                     {[selectedTag, selectedLocation, selectedOwner, selectedIntendedLocation, selectedStatus]
                       .filter(Boolean).length}
                   </span>
@@ -1648,7 +1662,7 @@ export default function App({ user, onLogout }: AppProps) {
                 <select
                   value={selectedLocation}
                   onChange={(e) => setSelectedLocation(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
                 >
                   <option value="">All Locations</option>
                   {locations.map(loc => (
@@ -1661,7 +1675,7 @@ export default function App({ user, onLogout }: AppProps) {
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
                 >
                   <option value="">All Statuses</option>
                   {statuses.map(status => (
@@ -1703,7 +1717,7 @@ export default function App({ user, onLogout }: AppProps) {
                       onDragStart={() => handleDragStart(colKey)}
                       onDragOver={(e) => handleDragOver(e, colKey)}
                       onDragEnd={handleDragEnd}
-                      className={`inline-flex items-center gap-1 px-3 py-1 bg-orange-100 text-orange-800 dark:bg-sepia-700 dark:text-sepia-200 rounded-full text-sm cursor-move ${
+                      className={`inline-flex items-center gap-1 px-3 py-1 bg-accent-bg text-accent-strong rounded-full text-sm cursor-move ${
                         draggedColumn === colKey ? 'opacity-50' : ''
                       }`}
                     >
@@ -1711,7 +1725,7 @@ export default function App({ user, onLogout }: AppProps) {
                       {visibleColumns.length > 1 && (
                         <button
                           onClick={() => removeColumn(colKey)}
-                          className="text-orange-600 hover:text-orange-800 dark:text-sepia-400 dark:hover:text-sepia-200 font-bold ml-1"
+                          className="text-accent hover:text-accent-hover font-bold ml-1"
                         >
                           ×
                         </button>
@@ -1744,7 +1758,7 @@ export default function App({ user, onLogout }: AppProps) {
             <div className="flex justify-between items-center">
               <button
                 onClick={() => setShowCustomFields(true)}
-                className="text-sm text-orange-600 hover:text-orange-800"
+                className="text-sm text-accent hover:text-accent-hover"
               >
                 + Manage Custom Fields
               </button>
@@ -1786,7 +1800,7 @@ export default function App({ user, onLogout }: AppProps) {
                 className={`p-4 flex items-center cursor-pointer ${darkMode ? 'bg-sepia-900 hover:bg-sepia-800' : 'bg-white hover:bg-gray-50'}`}
                 onClick={() => setIsAddingItem(!isAddingItem)}
               >
-                <span className={`font-medium ${darkMode ? 'text-sepia-400' : 'text-orange-500'}`}>+ Add New Item</span>
+                <span className={`font-medium text-accent`}>+ Add New Item</span>
               </div>
             ) : (
               <div className={`p-4 text-sm ${darkMode ? 'bg-sepia-900 text-sepia-400' : 'bg-white text-gray-500'}`}>
@@ -1810,7 +1824,7 @@ export default function App({ user, onLogout }: AppProps) {
                     value={newItem.name}
                     onChange={handleAddChange}
                     placeholder="Item Name"
-                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     required
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -1820,7 +1834,7 @@ export default function App({ user, onLogout }: AppProps) {
                       value={newItem.quantity}
                       onChange={handleAddChange}
                       placeholder="Quantity"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     />
                     <input
                       name="weight"
@@ -1829,7 +1843,7 @@ export default function App({ user, onLogout }: AppProps) {
                       value={newItem.weight}
                       onChange={handleAddChange}
                       placeholder="Weight"
-                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                      className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                     />
                     <TypeaheadInput
                       name="current_location"
@@ -1869,7 +1883,7 @@ export default function App({ user, onLogout }: AppProps) {
                     name="status"
                     value={newItem.status}
                     onChange={handleAddChange}
-                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''}`}
                   >
                     <option value="Keep">Keep</option>
                     <option value="Sell">Sell</option>
@@ -1880,7 +1894,7 @@ export default function App({ user, onLogout }: AppProps) {
                     value={newItem.notes}
                     onChange={handleAddChange}
                     placeholder="Notes"
-                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-orange-500 focus:border-orange-500 ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
+                    className={`w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent ${darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100 placeholder-sepia-500' : ''}`}
                   />
                   {/* Tags input */}
                   <div>
@@ -1909,13 +1923,13 @@ export default function App({ user, onLogout }: AppProps) {
                         {newItem.tags.map(tag => (
                           <span
                             key={tag}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-sm ${darkMode ? 'bg-sepia-700 text-sepia-200' : 'bg-orange-100 text-orange-800'}`}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-sm bg-accent-bg text-accent-strong`}
                           >
                             {tag}
                             <button
                               type="button"
                               onClick={() => removeNewItemTag(tag)}
-                              className={`font-bold ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-orange-600 hover:text-orange-800'}`}
+                              className={`font-bold text-accent hover:text-accent-hover`}
                             >
                               ×
                             </button>
@@ -1925,7 +1939,7 @@ export default function App({ user, onLogout }: AppProps) {
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <button type="submit" className={`flex-1 p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-orange-500 hover:bg-orange-600'}`}>
+                    <button type="submit" className={`flex-1 p-2 rounded text-white bg-accent hover:bg-accent-hover`}>
                       Add Item
                     </button>
                     <button
@@ -1959,7 +1973,11 @@ export default function App({ user, onLogout }: AppProps) {
               <div className="flex items-center">
                 <button
                   onClick={() => handleSort('name')}
-                  className={`text-xs font-semibold uppercase text-left flex items-center gap-1 truncate ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-gray-500 hover:text-gray-700'}`}
+                  className={`text-xs font-semibold uppercase text-left flex items-center gap-1 truncate ${
+                    sortField === 'name'
+                      ? 'text-accent'
+                      : darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-gray-500 hover:text-gray-700'
+                  }`}
                 >
                   Name
                   {sortField === 'name' && (
@@ -1981,7 +1999,11 @@ export default function App({ user, onLogout }: AppProps) {
                   >
                     <button
                       onClick={() => handleSort(colKey)}
-                      className={`text-xs font-semibold uppercase text-left flex items-center gap-1 truncate ${darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-gray-500 hover:text-gray-700'}`}
+                      className={`text-xs font-semibold uppercase text-left flex items-center gap-1 truncate ${
+                        sortField === colKey
+                          ? 'text-accent'
+                          : darkMode ? 'text-sepia-400 hover:text-sepia-200' : 'text-gray-500 hover:text-gray-700'
+                      }`}
                     >
                       {col?.label || colKey}
                       {sortField === colKey && (
@@ -2108,7 +2130,7 @@ export default function App({ user, onLogout }: AppProps) {
             </p>
             <div className="w-full bg-gray-200 dark:bg-sepia-800 rounded-full h-2.5 overflow-hidden">
               <div
-                className="bg-orange-500 h-2.5 rounded-full transition-all duration-150"
+                className="bg-accent h-2.5 rounded-full transition-all duration-150"
                 style={{
                   width: `${importProgress.total > 0 ? Math.min(100, Math.round((importProgress.completed / importProgress.total) * 100)) : 100}%`
                 }}

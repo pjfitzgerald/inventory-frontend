@@ -26,6 +26,17 @@
         theme: {
           extend: {
             colors: {
+              // The app's accent, resolved from the CSS custom properties in
+              // index.css so it survives the dark-mode switch instead of being
+              // replaced by a muted sepia. Use text-accent / bg-accent /
+              // border-accent for anything that should read as "orange", and
+              // leave the sepia ramp below for neutral surfaces and text.
+              accent: {
+                DEFAULT: 'var(--accent)',
+                hover: 'var(--accent-hover)',
+                bg: 'var(--accent-bg)',
+                strong: 'var(--accent-strong)'
+              },
               sepia: {
                 50: '#faf8f5',
                 100: '#f5f0e8',

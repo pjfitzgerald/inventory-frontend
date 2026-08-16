@@ -116,7 +116,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className={`text-sm underline ${darkMode ? 'text-sepia-300 hover:text-sepia-100' : 'text-orange-600 hover:text-orange-800'}`}
+                      className={`text-sm underline text-accent hover:text-accent-hover`}
                     >
                       {link.label} &rarr;
                     </a>
@@ -130,7 +130,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
         <div className={`p-4 border-t ${darkMode ? 'bg-sepia-800 border-sepia-700' : 'bg-gray-50'}`}>
           <button
             onClick={onClose}
-            className={`w-full p-2 rounded text-white ${darkMode ? 'bg-sepia-600 hover:bg-sepia-500' : 'bg-orange-500 hover:bg-orange-600'}`}
+            className={`w-full p-2 rounded text-white bg-accent hover:bg-accent-hover`}
           >
             Close
           </button>

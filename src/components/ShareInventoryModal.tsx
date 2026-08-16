@@ -141,7 +141,7 @@ export const ShareInventoryModal: React.FC<ShareInventoryModalProps> = ({
   const panel = darkMode ? 'bg-sepia-900 text-sepia-100' : 'bg-white text-gray-800';
   const border = darkMode ? 'border-sepia-700' : 'border-gray-200';
   const muted = darkMode ? 'text-sepia-400' : 'text-gray-500';
-  const field = `px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-orange-500 ${
+  const field = `px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-accent ${
     darkMode ? 'bg-sepia-800 border-sepia-700 text-sepia-100' : 'border-gray-300'
   }`;
 
@@ -201,7 +201,7 @@ export const ShareInventoryModal: React.FC<ShareInventoryModalProps> = ({
                 <button
                   type="submit"
                   disabled={busy || !newName.trim()}
-                  className="px-4 py-2 rounded text-white bg-orange-500 hover:bg-orange-600 disabled:opacity-50"
+                  className="px-4 py-2 rounded text-white bg-accent hover:bg-accent-hover disabled:opacity-50"
                 >
                   Create
                 </button>
@@ -217,7 +217,7 @@ export const ShareInventoryModal: React.FC<ShareInventoryModalProps> = ({
               </p>
               <button
                 onClick={() => setMode('create')}
-                className="self-start px-4 py-2 rounded text-white bg-orange-500 hover:bg-orange-600"
+                className="self-start px-4 py-2 rounded text-white bg-accent hover:bg-accent-hover"
               >
                 New shared inventory
               </button>
@@ -299,7 +299,7 @@ export const ShareInventoryModal: React.FC<ShareInventoryModalProps> = ({
                     <button
                       type="submit"
                       disabled={busy || !inviteEmail.trim()}
-                      className="px-4 py-2 rounded text-white bg-orange-500 hover:bg-orange-600 disabled:opacity-50"
+                      className="px-4 py-2 rounded text-white bg-accent hover:bg-accent-hover disabled:opacity-50"
                     >
                       Add
                     </button>

@@ -36,7 +36,7 @@ const HEADINGS: Record<Mode, string> = {
 
 const inputClass =
   'w-full px-3 py-2 border border-gray-300 rounded-md text-gray-800 ' +
-  'focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500';
+  'focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent';
 
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
 
@@ -98,7 +98,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
       <div className="w-full max-w-sm bg-white border border-gray-200 rounded-lg shadow-sm p-6 sm:p-8">
         <h1
           style={{ fontFamily: "'Pacifico', cursive" }}
-          className="text-3xl text-gray-700 text-center mb-1"
+          className="text-3xl text-accent text-center mb-1"
         >
           inventory
         </h1>
@@ -116,7 +116,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 </p>
                 <a
                   href={`/${notice.emailToken.kind === 'verify' ? 'verify_email' : 'reset_password'}?token=${encodeURIComponent(notice.emailToken.value)}`}
-                  className="inline-block underline text-orange-700 hover:text-orange-800 break-all"
+                  className="inline-block underline text-accent hover:text-accent-hover break-all"
                 >
                   {notice.emailToken.kind === 'verify'
                     ? 'Verify email →'
@@ -135,7 +135,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="w-full py-2 px-4 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-md"
+              className="w-full py-2 px-4 bg-accent hover:bg-accent-hover text-white font-medium rounded-md"
             >
               Back to log in
             </button>
@@ -189,7 +189,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="text-xs text-orange-600 hover:text-orange-700 hover:underline"
+                      className="text-xs text-accent hover:text-accent-hover hover:underline"
                     >
                       Forgot password?
                     </button>
@@ -217,7 +217,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2 px-4 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-md disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full py-2 px-4 bg-accent hover:bg-accent-hover text-white font-medium rounded-md disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading
                 ? 'Please wait…'
@@ -238,7 +238,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 <button
                   type="button"
                   onClick={() => switchMode('signup')}
-                  className="text-orange-600 hover:text-orange-700 hover:underline"
+                  className="text-accent hover:text-accent-hover hover:underline"
                 >
                   Sign up
                 </button>
@@ -249,7 +249,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="text-orange-600 hover:text-orange-700 hover:underline"
+                  className="text-accent hover:text-accent-hover hover:underline"
                 >
                   Log in
                 </button>
