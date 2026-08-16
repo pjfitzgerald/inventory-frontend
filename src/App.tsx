@@ -10,6 +10,7 @@ import { InventorySwitcher } from './components/InventorySwitcher';
 import { ShareInventoryModal } from './components/ShareInventoryModal';
 import { Toast, ToastState } from './components/Toast';
 import { RecycleBinModal } from './components/RecycleBinModal';
+import { SelectMenu } from './components/SelectMenu';
 import { api, Item, CustomFieldDefinition, setActiveInventoryId as setApiInventoryId } from './services/api';
 import { Inventory, inventories as inventoriesApi } from './services/inventories';
 import { User } from './services/auth';
@@ -1817,30 +1818,26 @@ export default function App({ user, onLogout }: AppProps) {
           <div className="mb-4 p-3 sm:p-4 border rounded-lg shadow-sm space-y-4 bg-gray-50 dark:bg-sepia-900 dark:border-sepia-700 flex-shrink-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
-                <label className="block text-sm text-gray-600 dark:text-sepia-400 mb-1">Location</label>
-                <select
+                <label htmlFor="filter-location" className="block text-sm text-gray-600 dark:text-sepia-400 mb-1">Location</label>
+                <SelectMenu
+                  id="filter-location"
                   value={selectedLocation}
-                  onChange={(e) => setSelectedLocation(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
-                >
-                  <option value="">All Locations</option>
-                  {locations.map(loc => (
-                    <option key={loc} value={loc}>{loc}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedLocation}
+                  options={locations.map(loc => ({ value: loc, label: loc }))}
+                  placeholder="All Locations"
+                  darkMode={darkMode}
+                />
               </div>
               <div>
-                <label className="block text-sm text-gray-600 dark:text-sepia-400 mb-1">Status</label>
-                <select
+                <label htmlFor="filter-status" className="block text-sm text-gray-600 dark:text-sepia-400 mb-1">Status</label>
+                <SelectMenu
+                  id="filter-status"
                   value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="w-full p-2 border rounded focus:ring-2 focus:ring-accent focus:border-accent outline-none bg-white dark:bg-sepia-800 dark:border-sepia-600 dark:text-sepia-100"
-                >
-                  <option value="">All Statuses</option>
-                  {statuses.map(status => (
-                    <option key={status} value={status}>{status}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedStatus}
+                  options={statuses.map(status => ({ value: status, label: status }))}
+                  placeholder="All Statuses"
+                  darkMode={darkMode}
+                />
               </div>
             </div>
             {/* Reset Filters Button */}
