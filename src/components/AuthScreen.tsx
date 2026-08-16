@@ -18,6 +18,10 @@ interface AuthScreenProps {
   // Called once a session is established (login only — signup and password
   // reset require clicking an emailed link before login is allowed).
   onAuthenticated: (user: User) => void;
+  // Which form to open on. The landing page's two CTAs pick this.
+  initialMode?: Mode;
+  // Shown as a back link when the user arrived from the landing page.
+  onBack?: () => void;
 }
 
 // Confirmation shown after a successful signup or password-reset request.
@@ -40,8 +44,8 @@ const inputClass =
 
 const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
 
-export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
-  const [mode, setMode] = useState<Mode>('login');
+export function AuthScreen({ onAuthenticated, initialMode = 'login', onBack }: AuthScreenProps) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -256,6 +260,14 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               </>
             )}
           </div>
+        )}
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="mt-6 w-full text-center text-sm text-gray-500 hover:text-gray-700"
+          >
+            &larr; Back
+          </button>
         )}
       </div>
     </div>
