@@ -175,9 +175,18 @@ const BitCellModal: React.FC<BitCellModalProps> = ({
     }
   };
 
+  const same = (a: string | undefined, b: string) => (a || '').trim().toLowerCase() === b.trim().toLowerCase();
+
+  // Adding to a spot that already holds this bit tops up its count rather
+  // than recording the same place twice.
   const add = () =>
     run(async () => {
-      await onCreate(newBitItem(cell, location, sublocation, quantity));
+      const existing = cell.items.find(i => same(i.current_location, location) && same(i.sublocation, sublocation));
+      if (existing) {
+        await onUpdate({ ...existing, quantity: (existing.quantity || 1) + quantity });
+      } else {
+        await onCreate(newBitItem(cell, location, sublocation, quantity));
+      }
       setAdding(false);
       setLocation('');
       setSublocation('');

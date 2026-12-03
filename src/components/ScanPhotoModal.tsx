@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, Item, NewItem, PhotoScan, photoUrl } from '../services/api';
 import { resizeImage, PreparedPhoto } from '../lib/resizeImage';
 import { TOOL_FIELDS } from '../lib/toolFields';
+import { normaliseDrive, normaliseSize } from '../lib/bits';
 import { TypeaheadInput } from './TypeaheadInput';
 
 interface ScanPhotoModalProps {
@@ -16,7 +17,6 @@ interface ScanPhotoModalProps {
 // One row of the review table: a proposal from the scan plus the user's edits.
 interface Row {
   keep: boolean;
-  duplicate: boolean;
   name: string;
   quantity: number;
   category: string;
@@ -28,6 +28,26 @@ interface Row {
 type Step = 'pick' | 'scanning' | 'review' | 'saving';
 
 const normalise = (s: string | undefined | null) => (s || '').trim().toLowerCase();
+
+// What makes two items "the same thing at the same spot": for a bit, its
+// drive and size (so "PH2 bit" and "Phillips #2" match); otherwise its name.
+// Owning a PH2 in the van must not stop you recording one in a holder.
+function identity(name: string, fields: Record<string, unknown> | undefined): string {
+  const drive = normaliseDrive(fields?.custom_drive);
+  const size = drive ? normaliseSize(drive, fields?.custom_size) : null;
+  return drive && size ? `bit:${drive}:${size}` : `name:${normalise(name)}`;
+}
+
+const spotKey = (location: string | undefined, sublocation: string | undefined) =>
+  `${normalise(location)}|${normalise(sublocation)}`;
+
+// Drive and size as the bit grid files them ("Torx"/"20" → TX/T20).
+function normaliseBitFields(fields: Record<string, string>): Record<string, string> {
+  const drive = normaliseDrive(fields.custom_drive);
+  if (!drive) return fields;
+  const size = normaliseSize(drive, fields.custom_size);
+  return { ...fields, custom_drive: drive, ...(size ? { custom_size: size } : {}) };
+}
 
 // Photo → Claude reads the tools in it → the user reviews, corrects and picks
 // a location → every kept row is saved in one request, all sharing the photo.
@@ -52,7 +72,16 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
   const [sublocation, setSublocation] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const existingNames = useMemo(() => new Set(existingItems.map(i => normalise(i.name))), [existingItems]);
+  // Everything already recorded, keyed by spot then identity.
+  const existingAtSpot = useMemo(() => {
+    const index = new Set<string>();
+    for (const item of existingItems) {
+      index.add(`${spotKey(item.current_location, item.sublocation)}#${identity(item.name, item.custom_fields)}`);
+    }
+    return index;
+  }, [existingItems]);
+  const isDuplicate = (row: Row, loc: string, sub: string) =>
+    existingAtSpot.has(`${spotKey(loc, sub)}#${identity(row.name, row.fields)}`);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -80,20 +109,21 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
     try {
       const result = await api.scanPhoto(photo.blob, photo.filename, hint);
       setScan(result);
-      setSublocation(result.container || '');
+      // A sublocation typed before the scan wins over the one Claude guessed.
+      const sub = sublocation.trim() ? sublocation : result.container || '';
+      setSublocation(sub);
       setRows(
         result.items.map(item => {
-          const duplicate = existingNames.has(normalise(item.name));
-          return {
-            keep: !duplicate,
-            duplicate,
+          const row: Row = {
+            keep: true,
             name: item.name,
             quantity: item.quantity,
             category: item.category || '',
             tags: item.tags,
             notes: item.notes || '',
-            fields: { ...item.custom_fields },
+            fields: normaliseBitFields({ ...item.custom_fields }),
           };
+          return { ...row, keep: !isDuplicate(row, location, sub) };
         })
       );
       setStep('review');
@@ -114,8 +144,9 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
     setError(null);
     const items: NewItem[] = kept.map(row => {
       const custom: Record<string, string | number> = {};
+      const fields = normaliseBitFields(row.fields);
       for (const field of TOOL_FIELDS) {
-        const value = (row.fields[field.key] || '').trim();
+        const value = (fields[field.key] || '').trim();
         if (!value) continue;
         custom[field.key] = field.type === 'number' && !Number.isNaN(Number(value)) ? Number(value) : value;
       }
@@ -138,6 +169,35 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
       setStep('review');
     }
   };
+
+  // Where everything in this photo lives. Asked before the scan (it's
+  // usually known: "the holder in drawer 2") and still editable on review.
+  const spotFields = (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-500'}`}>Location</label>
+        <TypeaheadInput
+          value={location}
+          onChange={setLocation}
+          suggestions={locationSuggestions}
+          placeholder="e.g. Garage"
+          darkMode={darkMode}
+          submitOnSuggestionSelect={false}
+        />
+      </div>
+      <div>
+        <label className={`block text-sm mb-1 ${darkMode ? 'text-sepia-400' : 'text-gray-500'}`}>Sublocation</label>
+        <TypeaheadInput
+          value={sublocation}
+          onChange={setSublocation}
+          suggestions={sublocationSuggestions}
+          placeholder="e.g. red bit holder"
+          darkMode={darkMode}
+          submitOnSuggestionSelect={false}
+        />
+      </div>
+    </div>
+  );
 
   const input = `w-full p-1.5 border rounded text-sm focus:ring-2 focus:ring-accent focus:border-accent ${
     darkMode ? 'bg-sepia-900 border-sepia-600 text-sepia-100' : ''
@@ -171,8 +231,8 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
           {(step === 'pick' || step === 'scanning') && (
             <>
               <p className={`text-sm ${muted}`}>
-                Lay the bits out (or open the case) so their markings face the camera. One case or drawer per photo
-                works best.
+                Photograph one holder, case or drawer, with the bits' labels or markings facing the camera. Everything
+                saved from the photo goes to the location below.
               </p>
               {preview ? (
                 <img src={preview} alt="Photo to scan" className="max-h-80 rounded border mx-auto" />
@@ -192,6 +252,7 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
                   Use a different photo
                 </button>
               )}
+              {spotFields}
               <div>
                 <label htmlFor="scan-hint" className={`block text-sm mb-1 ${muted}`}>
                   Anything the photo won't show (optional)
@@ -227,30 +288,7 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
                 <a href={photoUrl(scan.photo_url)} target="_blank" rel="noreferrer" className="flex-shrink-0">
                   <img src={photoUrl(scan.photo_url)} alt="Scanned" className="h-24 w-24 object-cover rounded border" />
                 </a>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
-                  <div>
-                    <label className={`block text-sm mb-1 ${muted}`}>Location</label>
-                    <TypeaheadInput
-                      value={location}
-                      onChange={setLocation}
-                      suggestions={locationSuggestions}
-                      placeholder="e.g. Garage"
-                      darkMode={darkMode}
-                      submitOnSuggestionSelect={false}
-                    />
-                  </div>
-                  <div>
-                    <label className={`block text-sm mb-1 ${muted}`}>Sublocation</label>
-                    <TypeaheadInput
-                      value={sublocation}
-                      onChange={setSublocation}
-                      suggestions={sublocationSuggestions}
-                      placeholder="e.g. red bit case"
-                      darkMode={darkMode}
-                      submitOnSuggestionSelect={false}
-                    />
-                  </div>
-                </div>
+                <div className="flex-1">{spotFields}</div>
               </div>
 
               {rows.length === 0 ? (
@@ -289,8 +327,8 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
                           </td>
                           <td className="p-1">
                             <input value={row.name} onChange={e => update(index, { name: e.target.value })} className={input} />
-                            {row.duplicate && (
-                              <span className="text-xs text-accent">Already in this inventory</span>
+                            {isDuplicate(row, location, sublocation) && (
+                              <span className="text-xs text-accent">Already recorded at this spot</span>
                             )}
                             {row.notes && <span className={`block text-xs ${muted}`}>{row.notes}</span>}
                           </td>
