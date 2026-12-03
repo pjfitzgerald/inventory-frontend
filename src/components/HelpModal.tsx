@@ -78,6 +78,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
       description: 'Click "Scan photo", photograph a bit case or drawer, and the app lists every tool it can see with its drive, size and length. Untick anything wrong or already catalogued (those start unticked), set the location, and save them all at once, sharing the photo. "Tools" shows everything tagged "tool" as photo cards, filterable by type and drive; search also matches drive and size, so "T20" or "PZ2" finds a bit.'
     },
     {
+      title: 'Bits grid',
+      description: 'At the top of Tools, "Bits" shows a column per drive (Phillips, Pozidriv, Flathead, Torx, Hex, Square) and a cell per size; owned sizes are highlighted with a count. Tap a cell to see every spot that bit lives, add another spot, change counts or remove one. Each spot is an ordinary item, so it also shows in the list and search. Search never hides an owned bit in the grid.'
+    },
+    {
       title: 'CSV Export',
       description: 'Click "Export CSV" to download the currently filtered and sorted items as a CSV file.'
     },

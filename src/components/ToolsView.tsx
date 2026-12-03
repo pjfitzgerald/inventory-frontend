@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Item, photoUrl } from '../services/api';
+import { Item, NewItem, photoUrl } from '../services/api';
 import { isTool, TOOL_FIELDS } from '../lib/toolFields';
 import { PhotoStrip } from './PhotoStrip';
+import { BitMatrix } from './BitMatrix';
 
 interface ToolsViewProps {
   // Already narrowed by the page's search and filters.
@@ -10,6 +11,14 @@ interface ToolsViewProps {
   canEdit: boolean;
   onItemChange: (item: Item) => void;
   onEditInList: (item: Item) => void;
+  // For the bit grid, which ignores search: a search must never make a bit
+  // look unowned.
+  allItems: Item[];
+  locationSuggestions: string[];
+  sublocationSuggestions: string[];
+  onCreate: (item: NewItem) => Promise<void>;
+  onUpdate: (item: Item) => Promise<void>;
+  onDelete: (id: number) => void;
 }
 
 const DRIVE_KEY = 'custom_drive';
@@ -19,7 +28,19 @@ const where = (item: Item) => [item.current_location, item.sublocation].filter(B
 // Everything tagged `tool`, as photo cards, with one-tap facets for category
 // and drive. Search and the page's filters still apply on top. A card opens
 // the tool's photos and details; editing the rest happens in the list.
-export const ToolsView: React.FC<ToolsViewProps> = ({ items, darkMode, canEdit, onItemChange, onEditInList }) => {
+export const ToolsView: React.FC<ToolsViewProps> = ({
+  items,
+  darkMode,
+  canEdit,
+  onItemChange,
+  onEditInList,
+  allItems,
+  locationSuggestions,
+  sublocationSuggestions,
+  onCreate,
+  onUpdate,
+  onDelete,
+}) => {
   const [category, setCategory] = useState('');
   const [drive, setDrive] = useState('');
   const [openId, setOpenId] = useState<number | null>(null);
@@ -70,6 +91,17 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ items, darkMode, canEdit, 
 
   return (
     <div className="flex-1 overflow-y-auto min-h-0 space-y-4 pb-4">
+      <BitMatrix
+        items={allItems}
+        darkMode={darkMode}
+        canEdit={canEdit}
+        locationSuggestions={locationSuggestions}
+        sublocationSuggestions={sublocationSuggestions}
+        onCreate={onCreate}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+      />
+
       <div className="space-y-2">
         {facet('Type', categories, category, setCategory)}
         {facet('Drive', drives, drive, setDrive)}

@@ -13,7 +13,7 @@ import { RecycleBinModal } from './components/RecycleBinModal';
 import { SelectMenu } from './components/SelectMenu';
 import { ScanPhotoModal } from './components/ScanPhotoModal';
 import { ToolsView } from './components/ToolsView';
-import { api, Item, CustomFieldDefinition, setActiveInventoryId as setApiInventoryId } from './services/api';
+import { api, Item, NewItem, CustomFieldDefinition, setActiveInventoryId as setApiInventoryId } from './services/api';
 import { missingToolFields } from './lib/toolFields';
 import { Inventory, inventories as inventoriesApi } from './services/inventories';
 import { User } from './services/auth';
@@ -458,7 +458,9 @@ export default function App({ user, onLogout }: AppProps) {
     // The scan modal handles its own keys; the tools grid has no row
     // selection for the list shortcuts to act on.
     if (showScan) return;
-    if (viewMode === 'tools' && !isInInput) return;
+    // Only the search box keeps its shortcuts there; the bit grid's own
+    // inputs (and everything else) are left alone.
+    if (viewMode === 'tools' && target !== searchInputRef.current) return;
 
     // Ctrl/Cmd + A: Select every item the current filters and search leave
     // on screen. Skipped while typing, where it still means "select the text".
@@ -892,6 +894,12 @@ export default function App({ user, onLogout }: AppProps) {
   // Photo changes come back as the whole item from the server.
   const handleItemReplaced = (updated: Item) =>
     setItems(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+
+  // From the bit grid: one new spot for a bit.
+  const handleCreateItem = async (item: NewItem) => {
+    const created = await api.createItem(item);
+    setItems(prev => [created, ...prev]);
+  };
 
   const handleScanSaved = (created: Item[]) => {
     setItems(prev => [...created, ...prev]);
@@ -2033,6 +2041,12 @@ export default function App({ user, onLogout }: AppProps) {
             canEdit={canEdit}
             onItemChange={handleItemReplaced}
             onEditInList={editInList}
+            allItems={items}
+            locationSuggestions={locations}
+            sublocationSuggestions={sublocations}
+            onCreate={handleCreateItem}
+            onUpdate={handleUpdateItem}
+            onDelete={requestDeleteItem}
           />
         ) : (
         <>
