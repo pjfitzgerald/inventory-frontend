@@ -70,6 +70,14 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
       description: 'Press "t" to quickly add tags to an item. Tags are saved immediately when added. In bulk edit, you can add, remove, or replace tags across multiple items.'
     },
     {
+      title: 'Photos',
+      description: 'Expand an item and use "+ Photo" to attach pictures (on a phone this opens the camera). Photos are shrunk before upload. Removing a photo that several items share only removes it from that item.'
+    },
+    {
+      title: 'Scan photo & Tools',
+      description: 'Click "Scan photo", photograph a bit case or drawer, and the app lists every tool it can see with its drive, size and length. Untick anything wrong or already catalogued (those start unticked), set the location, and save them all at once, sharing the photo. "Tools" shows everything tagged "tool" as photo cards, filterable by type and drive; search also matches drive and size, so "T20" or "PZ2" finds a bit.'
+    },
+    {
       title: 'CSV Export',
       description: 'Click "Export CSV" to download the currently filtered and sorted items as a CSV file.'
     },

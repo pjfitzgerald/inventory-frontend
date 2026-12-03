@@ -27,9 +27,55 @@ export interface Item {
   // list shows, since the API filters binned items out of every normal read.
   deleted_at?: string | null;
   custom_fields?: Record<string, string | number>;
+  // Read-only: the API attaches these to every item payload.
+  photos?: ItemPhoto[];
 }
 
+export interface ItemPhoto {
+  id: number;
+  url: string; // path under /api/v1/files; pass through photoUrl()
+  filename: string;
+}
+
+// One proposed item from a photo scan. Shaped like an item so the review
+// screen can post it back as-is.
+export interface ScannedItem {
+  name: string;
+  category: string | null;
+  quantity: number;
+  tags: string[];
+  custom_fields: Record<string, string>;
+  notes: string | null;
+}
+
+export interface PhotoScan {
+  container: string | null;
+  items: ScannedItem[];
+  photo_signed_id: string;
+  photo_url: string;
+}
+
+export type NewItem = Partial<Omit<Item, 'id' | 'photos'>> & { photo_signed_ids?: string[] };
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
+
+// Photo URLs come back as server-relative paths (/api/v1/files/...). Resolve
+// them against the API's origin, which is this page's own origin behind the
+// nginx / Vite proxy and a different one when VITE_API_URL is absolute.
+export function photoUrl(path: string): string {
+  return new URL(path, new URL(API_BASE_URL, window.location.href)).toString();
+}
+
+// The API answers errors as { error } or { errors }; surface its words.
+async function errorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json();
+    if (typeof body?.error === 'string') return body.error;
+  } catch {
+    // not JSON
+  }
+  return fallback;
+}
 
 // Called when an authenticated request comes back 401 — the token has expired
 // or been revoked. AuthGate registers a handler that drops the user back to
@@ -174,5 +220,43 @@ export const api = {
     if (!response.ok) throw new Error('Network response was not ok');
     const body = await response.json();
     return body.purged as number;
+  },
+
+  // Photos ------------------------------------------------------------------
+
+  async uploadPhoto(itemId: number, photo: Blob, filename: string): Promise<Item> {
+    const form = new FormData();
+    form.append('photo', photo, filename);
+    const response = await request(`/items/${itemId}/photos`, { method: 'POST', body: form });
+    if (!response.ok) throw new Error(await errorMessage(response, 'Could not upload the photo'));
+    return await response.json();
+  },
+
+  async removePhoto(itemId: number, photoId: number): Promise<Item> {
+    const response = await request(`/items/${itemId}/photos/${photoId}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(await errorMessage(response, 'Could not remove the photo'));
+    return await response.json();
+  },
+
+  // Sends a photo to be read by Claude. Slow (tens of seconds); nothing is
+  // saved until bulkCreateItems.
+  async scanPhoto(photo: Blob, filename: string, hint: string): Promise<PhotoScan> {
+    const form = new FormData();
+    form.append('photo', photo, filename);
+    if (hint.trim()) form.append('hint', hint.trim());
+    const response = await request(scoped('/photo_scans'), { method: 'POST', body: form });
+    if (!response.ok) throw new Error(await errorMessage(response, 'The scan failed'));
+    return await response.json();
+  },
+
+  // All-or-nothing create, used to save a reviewed scan.
+  async bulkCreateItems(items: NewItem[]): Promise<Item[]> {
+    const response = await request(scoped('/items/bulk'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items }),
+    });
+    if (!response.ok) throw new Error(await errorMessage(response, 'Could not save the items'));
+    return await response.json();
   },
 };

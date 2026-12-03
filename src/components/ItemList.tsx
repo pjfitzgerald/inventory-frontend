@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useImperativeHandle, forwardRef, useRef } from 'react';
 import { Item, CustomFieldDefinition } from '../services/api';
 import { TypeaheadInput } from './TypeaheadInput';
+import { PhotoStrip } from './PhotoStrip';
 
 interface ItemListProps {
   items: Item[];
@@ -21,6 +22,8 @@ interface ItemListProps {
   onDelete: (id: number) => void;
   onUpdate: (item: Item) => void;
   onToggleSelect: (id: number, index: number, ctrlKey: boolean) => void;
+  // A photo was added or removed; the server's copy of the item replaces ours.
+  onItemChange?: (item: Item) => void;
 }
 
 // Width reserved on the right of every desktop row for the action buttons.
@@ -71,7 +74,7 @@ const formatCellValue = (item: Item, field: keyof Item | string, customFields: C
 };
 
 export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
-  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, canEdit = true, locationSuggestions = [], sublocationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect }, ref) => {
+  ({ items, selectedIndex, selectedIds, visibleColumns, customFields, isAddingItem = false, darkMode = false, canEdit = true, locationSuggestions = [], sublocationSuggestions = [], ownerSuggestions = [], tagSuggestions = [], onDelete, onUpdate, onToggleSelect, onItemChange }, ref) => {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editedItem, setEditedItem] = useState<Item | null>(null);
@@ -659,6 +662,7 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                     {/* Other fields */}
                     {Object.entries({
                       Quantity: item.quantity,
+                      Category: item.category,
                       Weight: item.weight,
                       Location: item.current_location,
                       Sublocation: item.sublocation,
@@ -676,6 +680,10 @@ export const ItemList = forwardRef<ItemListHandle, ItemListProps>(
                       ) : null
                     )}
                   </div>
+
+                  {onItemChange && (
+                    <PhotoStrip item={item} canEdit={canEdit} darkMode={darkMode} onChange={onItemChange} />
+                  )}
 
                   {/* Tags section */}
                   {item.tags && item.tags.length > 0 && (

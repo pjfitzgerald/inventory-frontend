@@ -11,7 +11,10 @@ import { ShareInventoryModal } from './components/ShareInventoryModal';
 import { Toast, ToastState } from './components/Toast';
 import { RecycleBinModal } from './components/RecycleBinModal';
 import { SelectMenu } from './components/SelectMenu';
+import { ScanPhotoModal } from './components/ScanPhotoModal';
+import { ToolsView } from './components/ToolsView';
 import { api, Item, CustomFieldDefinition, setActiveInventoryId as setApiInventoryId } from './services/api';
+import { missingToolFields } from './lib/toolFields';
 import { Inventory, inventories as inventoriesApi } from './services/inventories';
 import { User } from './services/auth';
 
@@ -72,6 +75,11 @@ export default function App({ user, onLogout }: AppProps) {
   const [showCustomFields, setShowCustomFields] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showRecycleBin, setShowRecycleBin] = useState(false);
+  const [showScan, setShowScan] = useState(false);
+  // 'tools' swaps the list for a photo grid of everything tagged `tool`.
+  const [viewMode, setViewMode] = useState<'list' | 'tools'>(
+    () => (localStorage.getItem('inventory-view-mode') === 'tools' ? 'tools' : 'list')
+  );
   // The undo popup. One at a time: a second delete replaces the first toast,
   // which is the right call — its items are still in the bin either way.
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -290,10 +298,13 @@ export default function App({ user, onLogout }: AppProps) {
         const query = searchQuery.toLowerCase();
         filtered = filtered.filter(item =>
           item.name.toLowerCase().includes(query) ||
+          item.category?.toLowerCase().includes(query) ||
           item.current_location?.toLowerCase().includes(query) ||
           item.sublocation?.toLowerCase().includes(query) ||
           item.tags?.some(t => t.toLowerCase().includes(query)) ||
-          item.notes?.toLowerCase().includes(query)
+          item.notes?.toLowerCase().includes(query) ||
+          // Custom fields too, so "T20" or "PZ" finds a bit by its Size / Drive.
+          Object.values(item.custom_fields || {}).some(v => String(v).toLowerCase().includes(query))
         );
       }
     }
@@ -366,6 +377,13 @@ export default function App({ user, onLogout }: AppProps) {
     localStorage.setItem('inventory-custom-fields', JSON.stringify(customFields));
   }, [customFields]);
 
+  // Tool items carry Drive / Size / Length custom fields. Definitions are
+  // per-browser, so add any this browser is missing once items use them.
+  useEffect(() => {
+    const missing = missingToolFields(items, customFields);
+    if (missing.length > 0) setCustomFields(prev => [...prev, ...missing]);
+  }, [items, customFields]);
+
   // Mirror the theme onto <html> as well as the app's root div. The root div
   // covers the viewport, but the page chrome outside it — scrollbars, the
   // overscroll area, the PWA status bar — reads from the document element, and
@@ -436,6 +454,11 @@ export default function App({ user, onLogout }: AppProps) {
       }
       return;
     }
+
+    // The scan modal handles its own keys; the tools grid has no row
+    // selection for the list shortcuts to act on.
+    if (showScan) return;
+    if (viewMode === 'tools' && !isInInput) return;
 
     // Ctrl/Cmd + A: Select every item the current filters and search leave
     // on screen. Skipped while typing, where it still means "select the text".
@@ -726,7 +749,7 @@ export default function App({ user, onLogout }: AppProps) {
       setShowHelp(true);
       return;
     }
-  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, expandedFromSearch, showBulkEdit, confirmModal, canEdit, items, showRecycleBin, showHelp, showCustomFields]);
+  }, [filteredItems, selectedIndex, searchQuery, isAddingItem, newItem, selectedIds, selectionAnchor, expandedFromSearch, showBulkEdit, confirmModal, canEdit, items, showRecycleBin, showHelp, showCustomFields, showScan, viewMode]);
 
   // Attach keyboard listener
   useEffect(() => {
@@ -864,6 +887,32 @@ export default function App({ user, onLogout }: AppProps) {
     } catch (error) {
       console.error('Error updating item:', error);
     }
+  };
+
+  // Photo changes come back as the whole item from the server.
+  const handleItemReplaced = (updated: Item) =>
+    setItems(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+
+  const handleScanSaved = (created: Item[]) => {
+    setItems(prev => [...created, ...prev]);
+    setShowScan(false);
+    changeViewMode('tools');
+    setToast({ message: `Added ${created.length} item${created.length === 1 ? '' : 's'} from the photo` });
+  };
+
+  const changeViewMode = (mode: 'list' | 'tools') => {
+    setViewMode(mode);
+    localStorage.setItem('inventory-view-mode', mode);
+  };
+
+  // From a tool card: back to the list with that row selected and open for
+  // editing.
+  const editInList = (item: Item) => {
+    changeViewMode('list');
+    const index = filteredItems.findIndex(i => i.id === item.id);
+    if (index < 0) return;
+    setSelectedIndex(index);
+    setTimeout(() => itemListRef.current?.toggleEdit(), 0);
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -1947,6 +1996,46 @@ export default function App({ user, onLogout }: AppProps) {
           />
         </div>
 
+        {/* View switch + photo scan */}
+        <div className="mb-4 flex items-center justify-between gap-2 flex-shrink-0">
+          <div className={`inline-flex rounded border overflow-hidden text-sm ${darkMode ? 'border-sepia-700' : 'border-gray-300'}`} role="tablist">
+            {(['list', 'tools'] as const).map(mode => (
+              <button
+                key={mode}
+                role="tab"
+                aria-selected={viewMode === mode}
+                onClick={() => changeViewMode(mode)}
+                className={`px-3 py-1.5 ${
+                  viewMode === mode
+                    ? 'bg-accent text-white'
+                    : darkMode ? 'text-sepia-300 hover:bg-sepia-800' : 'text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                {mode === 'list' ? 'All items' : 'Tools'}
+              </button>
+            ))}
+          </div>
+          {canEdit && (
+            <button
+              onClick={() => setShowScan(true)}
+              className="px-3 py-1.5 rounded text-sm text-white bg-accent hover:bg-accent-hover"
+              title="Photograph a bit case or drawer and catalogue everything in it"
+            >
+              Scan photo
+            </button>
+          )}
+        </div>
+
+        {viewMode === 'tools' ? (
+          <ToolsView
+            items={filteredItems}
+            darkMode={darkMode}
+            canEdit={canEdit}
+            onItemChange={handleItemReplaced}
+            onEditInList={editInList}
+          />
+        ) : (
+        <>
         {/* Item List */}
         <div className={`border rounded shadow-sm overflow-hidden divide-y flex-1 flex flex-col min-h-0 ${darkMode ? 'border-sepia-700 divide-sepia-700' : 'divide-gray-200'}`}>
           {/* Add New Item Section */}
@@ -2259,10 +2348,13 @@ export default function App({ user, onLogout }: AppProps) {
               onDelete={requestDeleteItem}
               onUpdate={handleUpdateItem}
               onToggleSelect={handleToggleSelect}
+              onItemChange={handleItemReplaced}
             />
             </div>
           </div>
         </div>
+        </>
+        )}
 
         {/* Selection indicator */}
         {selectedIds.size > 0 && (
@@ -2361,6 +2453,17 @@ export default function App({ user, onLogout }: AppProps) {
       )}
 
       {/* Help Modal */}
+      {showScan && (
+        <ScanPhotoModal
+          existingItems={items}
+          locationSuggestions={locations}
+          sublocationSuggestions={sublocations}
+          darkMode={darkMode}
+          onClose={() => setShowScan(false)}
+          onSaved={handleScanSaved}
+        />
+      )}
+
       {showHelp && (
         <HelpModal onClose={() => setShowHelp(false)} darkMode={darkMode} />
       )}
