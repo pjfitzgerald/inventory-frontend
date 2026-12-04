@@ -51,8 +51,14 @@ export interface ScannedItem {
 export interface PhotoScan {
   container: string | null;
   items: ScannedItem[];
+  model: string; // the model that actually answered
   photo_signed_id: string;
   photo_url: string;
+}
+
+export interface ScanModels {
+  default: string;
+  models: { id: string; provider: 'openrouter' | 'anthropic' }[];
 }
 
 export type NewItem = Partial<Omit<Item, 'id' | 'photos'>> & { photo_signed_ids?: string[] };
@@ -240,10 +246,18 @@ export const api = {
 
   // Sends a photo to be read by Claude. Slow (tens of seconds); nothing is
   // saved until bulkCreateItems.
-  async scanPhoto(photo: Blob, filename: string, hint: string): Promise<PhotoScan> {
+  // The models this server will scan with; the first is its default.
+  async getScanModels(): Promise<ScanModels> {
+    const response = await request('/photo_scans/models');
+    if (!response.ok) throw new Error(await errorMessage(response, 'Photo scanning is unavailable'));
+    return await response.json();
+  },
+
+  async scanPhoto(photo: Blob, filename: string, hint: string, model?: string): Promise<PhotoScan> {
     const form = new FormData();
     form.append('photo', photo, filename);
     if (hint.trim()) form.append('hint', hint.trim());
+    if (model) form.append('model', model);
     const response = await request(scoped('/photo_scans'), { method: 'POST', body: form });
     if (!response.ok) throw new Error(await errorMessage(response, 'The scan failed'));
     return await response.json();

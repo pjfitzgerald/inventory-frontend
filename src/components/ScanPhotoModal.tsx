@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, Item, NewItem, PhotoScan, photoUrl } from '../services/api';
+import { api, Item, NewItem, PhotoScan, photoUrl, ScanModels } from '../services/api';
 import { resizeImage, PreparedPhoto } from '../lib/resizeImage';
 import { TOOL_FIELDS } from '../lib/toolFields';
 import { normaliseDrive, normaliseSize } from '../lib/bits';
@@ -26,6 +26,13 @@ interface Row {
 }
 
 type Step = 'pick' | 'scanning' | 'review' | 'saving';
+
+// The last model picked, so comparing models doesn't mean re-picking each time.
+const MODEL_KEY = 'inventory-scan-model';
+
+// "anthropic/claude-opus-5.5" → "claude-opus-5.5 · OpenRouter"
+const modelLabel = (id: string, provider: string) =>
+  `${id.includes('/') ? id.split('/').slice(1).join('/') : id} · ${provider === 'openrouter' ? `OpenRouter (${id.split('/')[0]})` : 'Anthropic direct'}`;
 
 const normalise = (s: string | undefined | null) => (s || '').trim().toLowerCase();
 
@@ -71,6 +78,23 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
   const [location, setLocation] = useState('');
   const [sublocation, setSublocation] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [models, setModels] = useState<ScanModels | null>(null);
+  const [model, setModel] = useState('');
+
+  useEffect(() => {
+    api.getScanModels()
+      .then(available => {
+        setModels(available);
+        const saved = localStorage.getItem(MODEL_KEY);
+        setModel(available.models.some(m => m.id === saved) ? saved! : available.default);
+      })
+      .catch(e => setError(e instanceof Error ? e.message : 'Photo scanning is unavailable'));
+  }, []);
+
+  const chooseModel = (id: string) => {
+    setModel(id);
+    localStorage.setItem(MODEL_KEY, id);
+  };
 
   // Everything already recorded, keyed by spot then identity.
   const existingAtSpot = useMemo(() => {
@@ -107,7 +131,7 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
     setStep('scanning');
     setError(null);
     try {
-      const result = await api.scanPhoto(photo.blob, photo.filename, hint);
+      const result = await api.scanPhoto(photo.blob, photo.filename, hint, model || undefined);
       setScan(result);
       // A sublocation typed before the scan wins over the one Claude guessed.
       const sub = sublocation.trim() ? sublocation : result.container || '';
@@ -266,6 +290,25 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
                   className={input}
                 />
               </div>
+              {models && models.models.length > 1 && (
+                <div>
+                  <label htmlFor="scan-model" className={`block text-sm mb-1 ${muted}`}>Model</label>
+                  <select
+                    id="scan-model"
+                    value={model}
+                    onChange={e => chooseModel(e.target.value)}
+                    disabled={busy}
+                    className={input}
+                  >
+                    {models.models.map(m => (
+                      <option key={m.id} value={m.id}>
+                        {modelLabel(m.id, m.provider)}
+                        {m.id === models.default ? ' (default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <input
                 ref={inputRef}
                 type="file"
@@ -290,6 +333,8 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
                 </a>
                 <div className="flex-1">{spotFields}</div>
               </div>
+
+              <p className={`text-xs ${muted}`}>Read by {scan.model}</p>
 
               {rows.length === 0 ? (
                 <p className={muted}>No tools were found in this photo. Try a closer, better-lit shot.</p>
@@ -375,7 +420,7 @@ export const ScanPhotoModal: React.FC<ScanPhotoModalProps> = ({
             <button
               type="button"
               onClick={runScan}
-              disabled={!photo || busy}
+              disabled={!photo || busy || !models}
               className="px-4 py-2 rounded text-white bg-accent hover:bg-accent-hover disabled:opacity-50"
             >
               {step === 'scanning' ? 'Scanning…' : 'Scan photo'}

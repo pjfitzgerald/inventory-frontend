@@ -75,7 +75,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ onClose, darkMode = false 
     },
     {
       title: 'Scan photo & Tools',
-      description: 'Click "Scan photo", set where the holder lives, and photograph it (labels facing the camera). The app lists every bit it can see with its drive, size and length, reading the holder\'s labels where there are some. Untick anything wrong; anything already recorded at that same spot starts unticked. Save them all at once, sharing the photo; they land in the Bits grid. "Tools" shows everything tagged "tool" as photo cards, filterable by type and drive; search also matches drive and size, so "T20" or "PZ2" finds a bit.'
+      description: 'Click "Scan photo", set where the holder lives, and photograph it (labels facing the camera). The app lists every bit it can see with its drive, size and length, reading the holder\'s labels where there are some. Untick anything wrong; anything already recorded at that same spot starts unticked. Save them all at once, sharing the photo; they land in the Bits grid. The Model menu picks which AI reads the photo (it remembers your choice), and the review screen says which one did. "Tools" shows everything tagged "tool" as photo cards, filterable by type and drive; search also matches drive and size, so "T20" or "PZ2" finds a bit.'
     },
     {
       title: 'Bits grid',
